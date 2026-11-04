@@ -33,7 +33,7 @@ RESULTS_DIR = REPO_ROOT / "eval" / "results"
 VERSION_TAGS = ("v2.4.0", "v2.8.2", "v2.13.5")
 BASELINE_RANK = 3
 TOP_K = 5
-MODES = ("dense", "keyword", "hybrid")
+MODES = ("dense", "keyword", "hybrid", "bm25", "hybrid_bm25")
 CATEGORIES = ("version_sensitive", "new_feature", "removed", "version_stable")
 
 # load_questions/expand_sources are duplicated from check_sources.py rather
