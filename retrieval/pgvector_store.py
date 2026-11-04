@@ -27,6 +27,19 @@ keyword: NOT websearch_to_tsquery/plainto_tsquery - golden questions are full
 hybrid: dense and keyword each run over a larger candidate pool
     (HYBRID_CANDIDATE_POOL), then fused with RRF.
 
+bm25: ParadeDB/pg_search (see migrations/0004_bm25.sql), a second keyword
+    backend for comparison against tsvector/ts_rank_cd. The raw question
+    text is passed directly to the ||| (match disjunction) operator, with
+    no stopword list and no identifier-phrase extraction - unlike
+    build_keyword_tsquery above. BM25 has its own inverse-document-frequency
+    term, so a common word contributes almost nothing to the score next to
+    a rare one automatically; the hand-built machinery above exists
+    specifically because ts_rank_cd does NOT have that property.
+
+hybrid_bm25: dense and bm25 each run over HYBRID_CANDIDATE_POOL, fused
+    with RRF - the same pattern as hybrid, with bm25 standing in for
+    keyword.
+
 version_filter_sql() and rrf() are left to be implemented - see their
 docstrings for the exact contract this file's calling code depends on.
 """
@@ -171,6 +184,10 @@ class PgVectorRetriever:
             return self._keyword(query, target_version_rank, top_k)
         if mode == "hybrid":
             return self._hybrid(query, target_version_rank, top_k)
+        if mode == "bm25":
+            return self._bm25(query, target_version_rank, top_k)
+        if mode == "hybrid_bm25":
+            return self._hybrid_bm25(query, target_version_rank, top_k)
         raise ValueError(f"unknown mode: {mode!r}")
 
     def _embed_query(self, query: str) -> np.ndarray:
@@ -240,6 +257,36 @@ class PgVectorRetriever:
 
         by_id = {h.chunk_id: h for h in dense_hits + keyword_hits}
         fused = rrf([dense_ids, keyword_ids])[:top_k]
+
+        return [replace(by_id[chunk_id], score=score) for chunk_id, score in fused if chunk_id in by_id]
+
+    def _bm25(self, query: str, target_version_rank: int, top_k: int) -> list[RetrievedChunk]:
+        version_sql = version_filter_sql()
+        with self.conn.transaction():
+            rows = self.conn.execute(
+                f"""
+                SELECT c.chunk_id, c.doc_id, d.rel_path, c.heading_path, c.raw_text,
+                       c.valid_from_rank, c.valid_to_rank,
+                       pdb.score(c.chunk_id) AS score
+                FROM chunks c
+                JOIN documents d ON d.doc_id = c.doc_id
+                WHERE c.raw_text ||| %(query)s AND ({version_sql})
+                ORDER BY score DESC
+                LIMIT %(top_k)s
+                """,
+                {"query": query, "target_rank": target_version_rank, "top_k": top_k},
+            ).fetchall()
+        return [self._row_to_chunk(r) for r in rows]
+
+    def _hybrid_bm25(self, query: str, target_version_rank: int, top_k: int) -> list[RetrievedChunk]:
+        dense_hits = self._dense(query, target_version_rank, HYBRID_CANDIDATE_POOL)
+        bm25_hits = self._bm25(query, target_version_rank, HYBRID_CANDIDATE_POOL)
+
+        dense_ids = [h.chunk_id for h in dense_hits]
+        bm25_ids = [h.chunk_id for h in bm25_hits]
+
+        by_id = {h.chunk_id: h for h in dense_hits + bm25_hits}
+        fused = rrf([dense_ids, bm25_ids])[:top_k]
 
         return [replace(by_id[chunk_id], score=score) for chunk_id, score in fused if chunk_id in by_id]
 

@@ -119,6 +119,31 @@ def test_hybrid_retrieval_fuses_dense_and_keyword(pg_conn, ab_chunks):
     assert results[0].score == pytest.approx(2 / 61, rel=1e-6)
 
 
+def test_bm25_retrieval_respects_version_filter(pg_conn, ab_chunks):
+    chunk_a, chunk_b = ab_chunks
+    client = _fake_embedding_client(ONE_HOT)  # unused by bm25 mode, but the constructor needs one
+    retriever = PgVectorRetriever(pg_conn, openai_client=client)
+
+    at_rank_1 = retriever.retrieve(FIXTURE_WORD, target_version_rank=1, top_k=5, mode="bm25")
+    at_rank_3 = retriever.retrieve(FIXTURE_WORD, target_version_rank=3, top_k=5, mode="bm25")
+
+    assert [c.chunk_id for c in at_rank_1] == [chunk_a]
+    assert [c.chunk_id for c in at_rank_3] == [chunk_b]
+
+
+def test_hybrid_bm25_retrieval_fuses_dense_and_bm25(pg_conn, ab_chunks):
+    _chunk_a, chunk_b = ab_chunks
+    client = _fake_embedding_client(ONE_HOT)
+    retriever = PgVectorRetriever(pg_conn, openai_client=client)
+
+    # At rank 3 only chunk B is a candidate for either mode, so it's rank 1
+    # in both the dense and bm25 rankings RRF fuses: score = 1/61 + 1/61.
+    results = retriever.retrieve(FIXTURE_WORD, target_version_rank=3, top_k=5, mode="hybrid_bm25")
+
+    assert results[0].chunk_id == chunk_b
+    assert results[0].score == pytest.approx(2 / 61, rel=1e-6)
+
+
 def test_keyword_score_unweighted_when_no_identifiers(pg_conn, ab_chunks):
     """FIXTURE_WORD has no identifier-like token, so build_keyword_tsquery
     returns phrase_sql=None. PHRASE_WEIGHT must then contribute nothing -
