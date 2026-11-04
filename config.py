@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     # OpenAI (Gold layer embeddings)
     openai_api_key: SecretStr = SecretStr("")
 
+    # Eval: answer generation (eval/generate_answers.py)
+    answer_model: str = ""
+    answer_temperature: float = 0.0
+
     excluded_top_level: set[str] = {
         "contributing.md",
         "pydantic_people.md",
