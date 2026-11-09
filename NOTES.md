@@ -1,0 +1,148 @@
+# Notes
+
+## Answer generation and judge (Phase 2)
+
+### Model choices and pinned versions, and why small generator / strong judge
+
+Generator: `gpt-4o-mini` (pinned `gpt-4o-mini-2024-07-18` per the Phase 3 task
+spec), temperature 0. Judge: `gpt-5.4` (pinned `gpt-5.4-2026-03-05`),
+temperature 0. Deliberately asymmetric: a weak/cheap generator is the
+realistic deployment case (most RAG products don't run their largest model
+for every answer), while a strong judge is only run 192 times per sample
+(after dedup) rather than per-user-request, so its extra cost is affordable
+and its extra reasoning capacity matters more for the harder job - telling
+`wrong_version` apart from `incorrect` requires holding three reference
+answers in mind simultaneously, not just checking one.
+
+Caveat: neither `generate_answers.py` nor `judge_answers.py` persists the
+dated snapshot the API actually resolved an alias to (no `response.model`
+capture) - the pinned strings above are as specified in the task, not
+independently verified from a response field. See
+`eval/reports/phase2_baseline/config_snapshot.json`.
+
+### The 5 labels, and why `refused` was added
+
+`correct`, `partial`, `wrong_version`, `incorrect` cover "does the answer
+match," but a system can also fail by being *too* cautious - admitting it
+doesn't know when the docs actually do cover the question. Without a
+distinct `refused` label, that failure would have to be lumped into
+`incorrect` (technically true - it doesn't match the reference - but it
+hides a different, arguably less bad, failure mode from the count). Keeping
+it separate makes `removed`'s numbers legible: aware's `removed` column is
+10 correct / 2 refused / 0 incorrect - it never fabricates, it sometimes
+over-refuses, and baseline is the mirror image (6 correct / 6 refused),
+exactly tracking which "removed" questions still work by coincidence versus
+which trigger the newest docs' absence.
+
+### Dedup findings (240 / 200 / 192)
+
+Every question gets 2 versions' worth of overlap built in: aware and
+baseline at rank 3 (the newest version) retrieve identically and declare
+the same user version, so their prompts are byte-identical by construction
+- not a bug to work around, a property to exploit. On an empty answer
+cache, 240 raw (question, version, variant) units collapsed to 200 unique
+generation prompts; after the golden-set text rewrites in Step A touched a
+handful of reference answers (which appear in *every* judge prompt for that
+question, not just the asked version's), the judge's 240 units collapsed to
+192 unique prompts, and a dry run after Step A correctly reported only 10
+calls needed (not all 192) - the rewrites didn't touch most questions, so
+most cache entries survived.
+
+### A relabel that looked like non-determinism but wasn't
+
+After Step A's rewrites, rerunning the judge changed exactly 2 labels out
+of 240. One of them, `q011`/v2.8.2/aware (`incorrect` -> `partial`), was
+initially (wrongly) reported as same-prompt non-determinism - the asked
+version (v2.8.2), its own reference text, and the generated answer were all
+unchanged between runs, so it looked like the same prompt produced a
+different label. It wasn't: `build_judge_messages` puts *all three*
+versions' references in every prompt, and Step A rewrote q011's v2.4.0
+reference (`"Not documented. ..."` -> `"Not covered. ..."`). That one line,
+elsewhere in the same prompt, was the only thing that changed - a real case
+of prompt sensitivity on a borderline answer (one point covered, one
+missed), not the judge disagreeing with itself on identical input. Worth
+remembering generally: because the judge prompt shows all three references,
+editing *any* version's reference can move the judge's label for every
+*other* asked-version of that same question, not just the one edited.
+
+### The q001 split-section case
+
+`q001`/v2.4.0 asks how to accept field names as well as aliases. The golden
+answer (`ConfigDict(populate_by_name=True)`) lives in `Fields > Field
+aliases`, which chunking split into 3 parts - and `populate_by_name` is
+only in part 3. Retrieval surfaced part 1, which doesn't mention it; the
+model then answered confidently with `Field(alias=...)` instead, which the
+judge correctly labeled `incorrect`. This is the concrete case behind
+Phase 3's sibling-part-expansion fix (P3-1): the *section* was found, but
+the chunk boundary happened to fall across the part that actually answers
+the question.
+
+### The corrected breakdown of aware's `incorrect` answers
+
+An earlier analysis pass claimed most of aware's `version_sensitive`
+`incorrect` records were cases where the reference is "Not covered." That
+was wrong - it came from checking whether `retrieval_eval`'s `sources` dict
+had an entry for that version, which is a different, independent fact from
+whether the *reference text* says "Not covered" (see the next section). The
+corrected breakdown, recomputed after Steps A and B fixed the golden set, is
+in `eval/reports/phase2_baseline/README.md`: of 7 `incorrect` rows, 3 are
+genuine "Not covered" fabrications, 2 are the split-section problem above,
+and 2 are clean retrieval misses - none are "retrieved the whole right
+section and still got it wrong."
+
+### The golden-set fixes (Steps A and B)
+
+**Step A**: 3 reference answers meant "the docs are silent" without saying
+so literally (`"No dedicated guidance; ..."`, `"Not documented. ..."`) -
+rewritten to start with the literal text `Not covered.`, since the judge
+prompt's refusal rule keys off that exact phrase. **Step B**:
+`check_sources.py` now *enforces* that every reference not starting with
+`Not covered` has a `sources` entry, instead of just checking the
+entries that already exist - this caught 7 missing entries
+(`q001`/v2.8.2, `q020`/v2.4.0+v2.8.2, `q022`/v2.8.2, `q024`/v2.4.0+v2.8.2,
+`q028`/v2.8.2), each resolved by searching `raw_text` (literal substring,
+not SQL `LIKE`'s wildcarded underscore - see below) for the reference's key
+identifier and verifying the resulting heading against the real docs.
+
+### The analysis mistake: "no sources entry" != "Not covered"
+
+These are independent facts about a `(question, version)` pair, and
+conflating them produced two distinct wrong conclusions over the course of
+this project: (1) a retrieval-analysis script treated a missing `sources`
+entry as proof the reference was "Not covered," wrongly labeling q001/v2.8.2
+and both q002 rows; (2) separately, several ad hoc identifier-leakage
+searches used SQL `LIKE '%identifier%'`, where `_` is a wildcard matching
+*any* character, not a literal underscore - since almost every interesting
+Pydantic identifier contains one (`populate_by_name`, `__pydantic_config__`),
+this made every such search looser than intended. It only ever over-matches
+(a strict superset of the literal search), so a "confirmed absent" result
+survives the bug, but a specific heading proposal built from it does not -
+caught when `__pydantic_config__` "matched" a chunk that, read directly,
+didn't contain the string at all. Fixed by using Postgres `position(needle
+in haystack) > 0` wherever this project does a literal substring search
+over `raw_text`.
+
+The rule now enforced in code (`check_sources.py`), not just documentation:
+a reference answer's "Not covered" status is decided *only* by whether its
+own text starts with that literal string - never inferred from whether a
+`sources` entry happens to exist.
+
+### Calibration result
+
+Pending as of this entry - see `eval/reports/phase2_baseline/README.md`.
+
+### Phase 3 targets
+
+1. **Relevance grading** - a cheap model call that checks whether retrieved
+   context actually answers the question before generation runs, so the
+   system can refuse or retry instead of generating from insufficient
+   context (targets the "Not covered" fabrication failures above).
+2. **Sibling-part retrieval** - when a retrieved chunk is part of a split
+   section, pull in its siblings up to a token budget (targets the q001
+   split-section failure above).
+3. **Query rewrite** - if the grade says the context is insufficient,
+   rewrite the question into documentation-style vocabulary and retry once
+   (targets vocabulary mismatches like "turn off" vs "Disabling").
+
+See the "LangGraph loop (Phase 3)" section below once Part 2 of this run
+completes.
