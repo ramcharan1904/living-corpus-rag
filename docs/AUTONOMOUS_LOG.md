@@ -48,6 +48,37 @@ merged agreement counts, confirms the confusion matrix, confirms the
 "unblinded" exclusion, confirms a differently-named rating column
 (`claude_label`) works. All pass; full suite is 38/38.
 
+---
+
+## [P3-5] Real runs: B done, C generation done, C judging + D interrupted
+
+Dry-run estimate (logged before any real call): grand total $1.62 against
+the $10 budget - see the P3-5 commit message for the per-config breakdown.
+Ran for real:
+
+- **Config B**: 120/120 rows generated and judged. Spend after: $0.42.
+- **Config C**: 120/120 rows generated (`eval/results/phase3_C_answers.json`
+  written). Judging was in progress when the background shell running it
+  was killed by the harness's own memory-pressure protection - **not a bug
+  in this project's code, not a budget stop, not a crash**. Spend at that
+  point: $0.74.
+- **Config D**: not started.
+
+Per the harness's explicit instruction in that kill notification - "Do not
+start it again on your own... start it again only when asked" - this run
+stops here rather than resuming config C's judging or starting config D on
+its own initiative. `phase3_C_judged.json`, the B-vs-C-vs-D comparison, the
+P3-6 report, and the PROGRESS.md/NOTES.md Phase 3 updates are all **not yet
+done** and need an explicit go-ahead to continue. Everything generated so
+far is cached (`eval/cache/phase3/`, gitignored) and the per-row results
+files exist, so resuming costs nothing already paid for - re-running
+`python -m eval.phase3_experiment --judge --config C` picks up exactly
+where it left off.
+
+---
+
+## [E - revisited] Still blocked on missing input
+
 **Blocked:** the task's step 1 says "Copy `calibration_sample_with_claude_labels.csv`
 (Ram will place it in `eval/calibration/`)" - this file does not exist yet
 in `eval/calibration/` as of this run. I cannot run `score.py --rater
