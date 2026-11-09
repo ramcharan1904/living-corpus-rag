@@ -97,9 +97,14 @@ def load_questions() -> list[dict]:
 
 
 def expand_answers(answers: dict) -> dict[str, str]:
+    """Expand the `all` shorthand, and strip the trailing newline YAML's `>`
+    folded-scalar style leaves on every multi-line reference answer - it's
+    never meaningful content, and left in, it can make a CSV field's
+    embedded newline look like a blank/misaligned row in a non-RFC4180
+    viewer."""
     if "all" in answers:
-        return {tag: answers["all"] for tag in VERSION_TAGS}
-    return dict(answers)
+        return {tag: answers["all"].strip() for tag in VERSION_TAGS}
+    return {tag: text.strip() for tag, text in answers.items()}
 
 
 def build_reference_lookup(questions: list[dict]) -> dict[str, dict]:

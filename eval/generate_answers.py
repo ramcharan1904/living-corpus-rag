@@ -28,7 +28,7 @@ prompt is byte-identical to aware-at-rank-3, since both retrieve at rank 3
 and declare the same user version) reuses aware's cached answer directly.
 
 Usage:
-    python -m eval.generate_answers [--dry-run]
+    python -m eval.generate_answers [--dry-run] [--model MODEL] [--temperature T|none]
 """
 
 import argparse
@@ -110,7 +110,7 @@ def build_messages(user_version_tag: str, context: str, question: str) -> list[d
     ]
 
 
-def prompt_cache_key(model: str, temperature: float, messages: list[dict]) -> str:
+def prompt_cache_key(model: str, temperature: float | None, messages: list[dict]) -> str:
     prompt_text = "\n---\n".join(f"{m['role']}:{m['content']}" for m in messages)
     digest_input = f"{model}|{temperature}|{prompt_text}".encode("utf-8")
     return hashlib.sha256(digest_input).hexdigest()
@@ -127,7 +127,7 @@ def load_cached_answer(key: str) -> str | None:
     return json.loads(path.read_text())["answer"]
 
 
-def save_cached_answer(key: str, model: str, temperature: float, messages: list[dict], answer: str) -> None:
+def save_cached_answer(key: str, model: str, temperature: float | None, messages: list[dict], answer: str) -> None:
     ANSWER_CACHE_DIR.mkdir(parents=True, exist_ok=True)
     _cache_path(key).write_text(
         json.dumps({"model": model, "temperature": temperature, "messages": messages, "answer": answer})
@@ -142,10 +142,14 @@ def _retry_or_raise(attempt: int, exc: Exception) -> None:
     time.sleep(wait)
 
 
-def call_llm(client: OpenAI, model: str, temperature: float, messages: list[dict]) -> str:
+def call_llm(client: OpenAI, model: str, temperature: float | None, messages: list[dict]) -> str:
+    kwargs = {"model": model, "messages": messages}
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            response = client.chat.completions.create(model=model, temperature=temperature, messages=messages)
+            response = client.chat.completions.create(**kwargs)
             return response.choices[0].message.content
         except RateLimitError as exc:
             # Same distinction as ingestion/gold/embed.py: HTTP 429 covers
@@ -166,8 +170,10 @@ def call_llm(client: OpenAI, model: str, temperature: float, messages: list[dict
 
 def build_units(questions: list[dict], version_ranks: dict[str, int]) -> list[dict]:
     """One unit per (question, version, variant) - every version, including
-    ones with no `sources` entry (those are exactly the "Not covered" cases
-    this script is meant to probe)."""
+    ones whose reference starts with "Not covered" (those have no `sources`
+    entry and are exactly the cases this script is meant to probe - does the
+    model admit the feature is missing, or fabricate an answer). check_sources
+    enforces that every other version has a sources entry."""
     units = []
     for q in questions:
         for tag in VERSION_TAGS:
@@ -189,7 +195,7 @@ def process_unit(
     retriever: PgVectorRetriever,
     rank_to_tag: dict[int, str],
     model: str,
-    temperature: float,
+    temperature: float | None,
     client: OpenAI | None,
     dry_run: bool,
 ) -> tuple[dict, str]:
@@ -222,6 +228,7 @@ def process_unit(
         "retrieved": [c.heading_path for c in chunks],
         "answer": answer,
         "model": model,
+        "temperature": temperature,
         "cache_hit": cache_hit,
     }
     return result, key
@@ -246,6 +253,9 @@ def summarize_calls(keys: list[str], results: list[dict]) -> tuple[int, int, int
     return total, unique_prompts, calls_needed
 
 
+_TEMPERATURE_UNSET = "__unset__"  # distinguishes "flag not passed" from "--temperature none"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -254,12 +264,29 @@ def main() -> None:
         help="Run retrieval and build every prompt, print the cached/to-call "
         "counts, and exit without calling the chat-completion API.",
     )
+    parser.add_argument(
+        "--model",
+        default=None,
+        help="Chat model to use. Defaults to settings.answer_model (ANSWER_MODEL in .env).",
+    )
+    parser.add_argument(
+        "--temperature",
+        default=_TEMPERATURE_UNSET,
+        help="Sampling temperature, or 'none' to omit temperature from the API "
+        "call entirely. Defaults to settings.answer_temperature.",
+    )
     args = parser.parse_args()
 
-    model = settings.answer_model
+    model = args.model or settings.answer_model
     if not model:
-        raise SystemExit("ANSWER_MODEL is empty - set it in .env")
-    temperature = settings.answer_temperature
+        raise SystemExit("No model given - pass --model or set ANSWER_MODEL in .env")
+
+    if args.temperature == _TEMPERATURE_UNSET:
+        temperature = settings.answer_temperature
+    elif args.temperature.lower() == "none":
+        temperature = None
+    else:
+        temperature = float(args.temperature)
 
     real_client = OpenAI(api_key=settings.openai_api_key.get_secret_value())
     embedding_client = CachingOpenAIClient(real_client)
@@ -288,7 +315,8 @@ def main() -> None:
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    path = RESULTS_DIR / f"answers_{timestamp}.json"
+    safe_model = model.replace("/", "_")
+    path = RESULTS_DIR / f"answers_{safe_model}_{timestamp}.json"
     path.write_text(json.dumps(results, indent=2))
     print(f"\n{embedding_client.embeddings.call_count} embedding API call(s) made this run.")
     print(f"Detailed results saved to {path}")

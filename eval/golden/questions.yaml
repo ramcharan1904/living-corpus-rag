@@ -29,6 +29,7 @@ questions:
       validate_by_alias; you cannot set both to False.
   sources:
     v2.4.0: "Fields > Field aliases"
+    v2.8.2: "Fields > Field aliases"
     v2.13.5: "Alias"
   notes: populate_by_name appears zero times in v2.13.5 concepts/.
 
@@ -36,8 +37,8 @@ questions:
   question: Can model_fields be accessed on a model instance?
   category: version_sensitive
   answers:
-    v2.4.0: No dedicated guidance; examples use model_fields on the class.
-    v2.8.2: No dedicated guidance; examples use it freely, including on an instance.
+    v2.4.0: Not covered. Examples use model_fields on the class.
+    v2.8.2: Not covered. Examples use it freely, including on an instance.
     v2.13.5: >
       No. model_fields is class-only; access it from the class object, not the
       instance. Deprecated on instances since v2.11.
@@ -85,7 +86,7 @@ questions:
   question: In create_model, can I pass just the type for a field, like name=str, without a tuple?
   category: version_sensitive
   answers:
-    v2.4.0: Not documented. Fields are defined only as (type, default value) tuples.
+    v2.4.0: Not covered. Fields are defined only as (type, default value) tuples.
     v2.8.2: >
       Only as an Annotated form, e.g. Annotated[str, Field(...)]. A bare type
       like name=str isn't a documented form.
@@ -108,6 +109,8 @@ questions:
       Yes. Use Field(exclude_if=...) with a callable, e.g.
       Field(ge=0, exclude_if=lambda v: v == 0). Added in v2.12.
   sources:
+    v2.4.0: "Serialization > Advanced include and exclude > Model- and field-level include and exclude"
+    v2.8.2: "Serialization > Advanced include and exclude > Model- and field-level include and exclude"
     v2.13.5: "Fields > Excluding fields"
 
 - id: q021
@@ -138,6 +141,7 @@ questions:
       serialization methods. SerializeAsAny and serialize_as_any still exist.
   sources:
     v2.4.0: "Serialization > Serializing subclasses > Serializing with duck-typing"
+    v2.8.2: "Serialization > Serializing subclasses > Serializing with duck-typing 🦆"
     v2.13.5: "Serialization > Serializing subclasses > Polymorphic serialization"
 
 - id: q023
@@ -167,6 +171,8 @@ questions:
       decorator, which keeps static type checkers happy.
     v2.13.5: Same as v2.8.2.
   sources:
+    v2.4.0: "Strict Mode > Strict mode with `ConfigDict` > Dataclasses and `TypedDict`"
+    v2.8.2: "Config > Configuration with `dataclass` from the standard library or `TypedDict`"
     v2.13.5: "Config > Configuration on other supported types"
 
 - id: q025
@@ -287,6 +293,7 @@ questions:
       and info; model_title_generator does the same for model titles.
     v2.13.5: Same as v2.8.2.
   sources:
+    v2.8.2: "Json Schema > Customizing JSON Schema > Using `field_title_generator`"
     v2.13.5: "Json Schema > Customizing JSON Schema > Using `field_title_generator`"
 
 - id: q029
