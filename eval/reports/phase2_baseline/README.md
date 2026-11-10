@@ -1,10 +1,12 @@
 # Phase 2 baseline (frozen)
 
-**Status: Provisional. Human calibration pending. Model-agreement check: pending** -
-neither Ram's hand-grading nor a second model's labels have been produced yet for
-the 30-row calibration sample (see `docs/AUTONOMOUS_LOG.md`, Step E). The numbers
-below are the retrieval and judge results themselves, which don't depend on
-calibration - only the "is the judge trustworthy" question is open.
+**Status: Provisional. Human calibration pending. Model-agreement check: 83.3%
+exact (25/30), 100% with correct+partial merged** - this is agreement between
+two different models (the gpt-5.4 judge vs Claude grading the same 30-row
+sample blind), not human calibration; Ram's own hand-grading of this sample
+is still pending (see `docs/AUTONOMOUS_LOG.md`, Step E). The numbers below are
+the retrieval and judge results themselves, which don't depend on
+calibration - only the "is the judge trustworthy" question is partially open.
 
 ## Headline
 
@@ -53,16 +55,31 @@ generation and judging below.
 
 ## Calibration
 
-**Pending.** `eval/calibration/sample_20261108T211136Z.csv` (the blind
-30-row sample) is ungraded. `calibration_sample_with_claude_labels.csv`
-has not been placed in `eval/calibration/`. `eval/calibration/score.py`
-is written and tested (see Step E in the log) but has not been run against
-real data. Re-run it once either grading exists:
+**Model-agreement check done; human calibration still pending.** Claude graded
+the same blind 30-row sample the judge (gpt-5.4) scored, from
+`eval/calibration/calibration_sample_with_claude_labels.csv` against
+`sample_20261108T211136Z_key.json`:
+
+- Exact agreement: **25/30 (83.3%)** - just under the 85% informal target.
+- Agreement with `correct`/`partial` merged: **30/30 (100%)**.
+- All 5 disagreements are the same shape: Claude called an answer `correct`
+  where the judge called it `partial` for omitting one documented detail the
+  reference mentions (e.g. `@abc.abstractmethod` on an otherwise-correct
+  "yes, subclass BaseModel and abc.ABC" answer). No disagreement crossed a
+  correctness boundary (`correct`/`partial` vs `wrong_version`/`refused`/
+  `incorrect`) - the two models agree on whether an answer is *right*, and
+  differ only on how strictly to apply the `partial` label to a right answer
+  with one missing nuance.
+
+This is agreement between two different models, not human calibration -
+`eval/calibration/sample_20261108T211136Z.csv`'s `human_label` column is
+still blank (Ram's own grading of this sample hasn't been done). Re-run
+`score.py` once it is:
 
 ```
-python -m eval.calibration.score --csv eval/calibration/<file>.csv \
+python -m eval.calibration.score --csv eval/calibration/sample_20261108T211136Z.csv \
     --key eval/calibration/sample_20261108T211136Z_key.json \
-    --rater human_label   # or claude_label
+    --rater human_label
 ```
 
 ## Breakdown of aware's `incorrect` answers (version_sensitive, 7 of 33)

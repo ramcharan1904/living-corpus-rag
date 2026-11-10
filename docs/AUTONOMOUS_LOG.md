@@ -93,3 +93,47 @@ either) - so neither rater's actual agreement number exists yet. Step F's
 baseline freeze below will say so explicitly in its README, per the modified
 instructions ("Provisional: human calibration pending. Model-agreement
 check: X%" - X is also pending until the Claude CSV arrives).
+
+---
+
+## [E] Resumed: CSV repair verified, model-agreement scored
+
+Ram reported that `sample_20261108T211136Z.csv` had been accidentally
+overwritten while rebuilding `calibration_sample_with_claude_labels.csv`
+(stripping the `claude_label`/`claude_note` columns back out to get the
+blind sheet). Before trusting either file, read-only verification: rebuilt
+what every cell *should* contain straight from the raw judged file
+(`judged_gpt-4o-mini_by_gpt-5.4_20261108T210219Z.json`) plus
+`questions.yaml`'s reference lookup, and diffed that against both CSVs on
+`sample_id`/`question`/`asked_version`/`ref_v2_4_0`/`ref_v2_8_2`/
+`ref_v2_13_5`/`answer` for all 30 samples. The only difference found was
+CRLF vs LF line endings inside a handful of multi-line `question`/`answer`
+cells (S03, S04, S06, S07, S08, S10, S12-S30's answer field, S08/S22's
+question field) - a Windows-tool artifact from the rebuild, not lost or
+altered content. Both CSVs also matched each other exactly on every shared
+column, including `human_label`/`human_note` (both blank in both, as
+expected - Ram's own grading is still pending). Committed both CSVs
+(commit `a27c5e8`, tag `[E]`), force-added since
+`/eval/calibration/sample_*` is normally gitignored.
+
+Ran `python -m eval.calibration.score --csv
+eval/calibration/calibration_sample_with_claude_labels.csv --key
+eval/calibration/sample_20261108T211136Z_key.json --rater claude_label`
+(read-only, no API calls):
+
+- Exact agreement: **25/30 (83.3%)**, just under the 85% informal target.
+- Agreement with `correct`/`partial` merged: **30/30 (100%)**.
+- All 5 disagreements (S06, S13, S15, S27, S29) are the same pattern: Claude
+  marked an answer `correct` where the judge marked it `partial` because it
+  omitted one documented detail from the reference (e.g. not mentioning
+  `@abc.abstractmethod` on an otherwise-right "subclass BaseModel and
+  abc.ABC" answer). None crossed a correctness boundary - no case where one
+  rater said the answer was *right* and the other said it was *wrong*.
+
+This is **model agreement (gpt-5.4 judge vs Claude), not human calibration**
+- `sample_20261108T211136Z.csv`'s `human_label` column is still blank, so
+Ram's own agreement number doesn't exist yet. Updated
+`eval/reports/phase2_baseline/README.md`'s status line and Calibration
+section with these numbers, worded that way. Per Step E's rule, made no
+changes based on the 5 disagreements - they're recorded for Ram's review,
+not auto-resolved. 57/57 tests still pass (no code changed in this step).
