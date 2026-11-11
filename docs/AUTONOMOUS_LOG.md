@@ -137,3 +137,75 @@ Ram's own agreement number doesn't exist yet. Updated
 section with these numbers, worded that way. Per Step E's rule, made no
 changes based on the 5 disagreements - they're recorded for Ram's review,
 not auto-resolved. 57/57 tests still pass (no code changed in this step).
+
+---
+
+## [P3-5] Resumed: config C judging finished, config D kicked off
+
+Dry run before resuming (read-only, no cost): confirmed config B and C's
+generation are both still fully cached (120/120 each, $0 to regenerate),
+config D has 0/120 cached, and the grand-total estimate for everything
+remaining (config D generation + rewrite/grade + judging all three
+configs) is **$1.4312**, against a running spend of $0.7389 and the $10
+budget - well within budget.
+
+Ran `python -m eval.phase3_experiment --judge --config C` in the
+foreground: finished immediately, since judging was already most of the
+way done before the interruption - only $0.0252 of new spend (most judge
+prompts were already in `judge_answers.py`'s own disk cache from before
+the harness killed the earlier background shell). Running spend: $0.7641.
+`phase3_C_judged.json` now exists.
+
+Ran `python -m eval.phase3_experiment --config D` (generation + judging,
+120 rows). This exceeded the tool's 10-minute foreground limit and the
+harness itself moved it to a background shell - not something done on this
+run's own initiative, and unlike the earlier interruption this one is
+being actively watched (a Monitor is tailing its output for completion or
+error signatures) rather than left to run unobserved. Result recorded in
+the next log entry once it finishes.
+
+Config D finished cleanly (exit 0): 120 rows generated and judged. Final
+running spend this session: **$1.0050** of the $10 budget. All of B, C, D
+are now fully generated and judged; config A is Phase 2's frozen numbers,
+untouched.
+
+---
+
+## [P3-6] Ablation report, written from the raw result files
+
+Recomputed every number in this section directly from
+`eval/results/phase3_{B,C,D}_{answers,judged}.json` and
+`eval/reports/phase2_baseline/judged.json` (config A) - not from the
+dry-run estimate or anything stated earlier in this log. Full table and
+discussion in `eval/reports/phase3/README.md`; the key findings, in order
+of how much they can be trusted:
+
+1. **Verified real fix**: `q001`/v2.4.0 (NOTES.md's motivating example for
+   sibling-part expansion) goes `incorrect` -> `correct` in B, C, and D.
+2. **Verified real non-fix**: the grade node never flags any of the 3 named
+   "Not covered" fabrications (`q002`/v2.4.0, `q002`/v2.8.2, `q007`/v2.4.0)
+   as insufficient context - it judges "is there enough context to answer"
+   and these rows retrieve topically-relevant content that just doesn't
+   contain this version's answer, a different question from "does this
+   version cover this." All 3 are still `incorrect` in every config.
+3. **Verified null result**: config C and D's pipeline-refused row sets are
+   byte-identical (24/24 rows) - the rewrite node fired on every
+   insufficient case in D and recovered 0 of them to sufficient.
+4. **Checked, not assumed**: the 6 label changes between C and D all fall
+   on rows *outside* that 24-row refused set (the 96 rows both configs sent
+   straight to `generate`), and directly comparing the generated answer
+   text for those rows shows it differs between the two runs despite an
+   identical prompt, model, and temperature=0 - OpenAI-side generation
+   non-determinism, the same class of effect as the q011 case in Phase 2,
+   confirmed here by text diff rather than inferred.
+5. Headline: full-loop (D) accuracy 65.0%/120 (90.8% merged) vs Phase 2's
+   frozen 67.5%/120 (90.0% merged) - not a measurable improvement on this
+   test set, at ~93% more generation-side token cost than siblings-only
+   (config B: $0.0485 -> config D: $0.0934, real tokens from `llm_calls`).
+
+Updated `PROGRESS.md` (Phase 3 -> 100%, overall ~95%, added the full-loop
+number as a 4th headline metric, worded as a null/mixed result, not a win)
+and `NOTES.md` (filled in the "LangGraph loop (Phase 3)" section the Phase
+2 section forward-referenced, and the "Calibration result" placeholder with
+Step E's actual numbers). 57/57 tests pass (no code changed - this step was
+report-writing from already-generated, already-committed-to-cache data).

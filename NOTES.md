@@ -129,7 +129,13 @@ own text starts with that literal string - never inferred from whether a
 
 ### Calibration result
 
-Pending as of this entry - see `eval/reports/phase2_baseline/README.md`.
+Model agreement (gpt-5.4 judge vs Claude, same blind 30-row sample): **25/30
+exact (83.3%), 30/30 with correct+partial merged (100%)**. All 5
+disagreements are the judge calling `partial` where Claude called `correct`
+for a right answer missing one documented detail - no disagreement crossed a
+correctness boundary. This is agreement between two models, not human
+calibration - Ram's own grading of this sample is still pending. See
+`eval/reports/phase2_baseline/README.md`'s Calibration section.
 
 ### Phase 3 targets
 
@@ -144,5 +150,31 @@ Pending as of this entry - see `eval/reports/phase2_baseline/README.md`.
    rewrite the question into documentation-style vocabulary and retry once
    (targets vocabulary mismatches like "turn off" vs "Disabling").
 
-See the "LangGraph loop (Phase 3)" section below once Part 2 of this run
-completes.
+## LangGraph loop (Phase 3)
+
+Full ablation, numbers, and the real API cost in
+`eval/reports/phase3/README.md`. Summary: of the three targets above, only
+**sibling-part retrieval** has a verified, concrete win - `q001`/v2.4.0 (the
+motivating example) goes `incorrect` -> `correct` in every configuration
+that includes it (B, C, D). **Relevance grading** does not fix the "Not
+covered" fabrication cases it also targeted: for all 3 named fabrications
+(`q002`/v2.4.0, `q002`/v2.8.2, `q007`/v2.4.0), the grader judged the
+retrieved context *sufficient* (none entered the refused set), because those
+rows retrieve topically-relevant content that simply doesn't contain this
+version's answer - "is there enough context to answer" and "does this
+version's docs cover this" are different questions, and a general-purpose
+(non-per-question-tuned) sufficiency grader only answers the first one.
+**Query rewrite** recovered **0 of 24** insufficient-graded rows to
+sufficient on its one retry, in this run - config C and D's refused-row set
+is byte-identical, so the small label movements observed between them trace
+to generation-level non-determinism on unrelated, already-sufficient rows
+(same root cause as the q011 case above - OpenAI temp=0 is not perfectly
+reproducible - except here the prompt provably did not change at all, only
+the sampled output did).
+
+Net effect: full-loop accuracy (config D, 65.0%/90.8% merged) is not
+distinguishably better than Phase 2's frozen baseline (67.5%/90.0%) on this
+test set, at roughly double B's per-row token cost. The grading node is a
+real but imperfect trade: 20/24 of its refusals are good or close calls
+against the reference, but 4/24 are new false refusals, about the same
+magnitude as Phase 2's own baseline over-refusal rate.

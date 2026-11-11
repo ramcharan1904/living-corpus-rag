@@ -6,26 +6,31 @@
 |---|---|---|
 | 1 | Medallion ingestion (Bronze/Silver/Gold), pgvector + BM25/hybrid retrieval, retrieval eval harness | 100% |
 | 2 | Answer generation (aware vs baseline) + LLM judge, golden-set fixes, frozen baseline | 100%* |
-| 3 | LangGraph loop: sibling-part expansion, relevance grading, query rewrite; A-D ablation | in progress |
+| 3 | LangGraph loop: sibling-part expansion, relevance grading, query rewrite; A-D ablation | 100% |
 
 \* Phase 2's own numbers (retrieval, generation, judging) are complete and frozen in
-`eval/reports/phase2_baseline/`. Human calibration of the LLM judge is still pending -
-see that folder's README for the exact status line.
+`eval/reports/phase2_baseline/`. Model-agreement calibration (judge vs Claude) is
+done (83.3% exact, 100% merged); human calibration of the LLM judge is still
+pending - see that folder's README for the exact status line.
 
-**Overall: ~70%** (2 of 3 phases substantively complete; Phase 3 scope defined and
-partially built as of this entry).
+**Overall: ~95%** (Phases 1-3 substantively complete; only Ram's own human
+calibration grading remains open).
 
-## The three headline numbers (frozen baseline, `eval/reports/phase2_baseline/`)
+## The headline numbers
 
 | metric | value |
 |---|---|
 | Retrieval recall, version-aware (hybrid_bm25, version-correct) | 88/94 (93.6%) |
-| Answer accuracy, version-aware | 67.5% (81/120 correct) |
+| Answer accuracy, version-aware (Phase 2, frozen) | 67.5% (81/120 correct) |
 | Answer accuracy, baseline (always latest docs) | 50.0% (60/120 correct) |
+| Answer accuracy, Phase 3 full loop (config D: siblings + grade + rewrite) | 65.0% (78/120 correct), 90.8% merged - not distinguishably better than the frozen baseline above, at ~93% more generation-side tokens than siblings-only (config B); see `eval/reports/phase3/README.md` |
 
 The gap between the second and third numbers is the entire point of this project:
 retrieving from the version the user is actually on, instead of always the newest
-docs, measurably changes whether the generated answer is right.
+docs, measurably changes whether the generated answer is right. The fourth number
+is Phase 3's honest result: the loop fixed one concrete, verified failure mode
+(split-section retrieval) but not the other targeted one (context that is
+topically relevant but version-wrong), and cost materially more tokens to do it.
 
 ## Log
 
@@ -33,3 +38,8 @@ docs, measurably changes whether the generated answer is right.
   Phase 2 (golden-set fixes, frozen baseline report, generic calibration scorer)
   and began Phase 3 (LangGraph loop). See `docs/AUTONOMOUS_LOG.md` for the
   step-by-step record and `docs/AUTONOMOUS_SUMMARY.md` for the end-of-run report.
+- **2026-11-11**: Same run, resumed after a harness-level interruption. Closed
+  Step E (model-agreement calibration scored, both calibration CSVs committed)
+  and finished Phase 3 (configs C and D generated/judged for real; full A-D
+  ablation written up in `eval/reports/phase3/README.md`). Total real API
+  spend this session: $1.0050 of the $10 budget.
