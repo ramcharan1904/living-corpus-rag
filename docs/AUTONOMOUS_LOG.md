@@ -50,6 +50,117 @@ merged agreement counts, confirms the confusion matrix, confirms the
 
 ---
 
+## [F] Freeze Phase 2 baseline
+
+Committed `eval/reports/phase2_baseline/` - unlike `eval/results/`, this
+folder is tracked, so the exact numbers below are reproducible without
+rerunning anything. Contents: `retrieval_results.json` (94 rows, post Step
+B), `answers.json`, `judged.json`, `config_snapshot.json` (git SHA,
+`questions.yaml`'s SHA256, the pinned model version strings per the task
+spec, retrieval params), and `README.md` - headline numbers, the Pass 2
+hit-rate table, the judge's 5-label table for both `aware` and `baseline`,
+the `aware`-`incorrect` breakdown recomputed fresh from these exact files
+(not from memory - it came out to 7 records, not the 8 an earlier
+conversation-stage count had, because Steps A/B's golden-set fixes moved 2
+records out of that bucket), and two "known limitations" writeups with
+real examples (`is_hit`'s split-section over-crediting; cosmetic SCD2 chunk
+splits causing `version_stable` baseline misses that aren't real version
+differences).
+
+The README's status line marked calibration as fully pending at this
+point, per the modified Step E instructions - neither Ram's hand-grading
+nor a Claude-labeled CSV existed yet. (Both now exist as of the `[E]`
+entries above/below - the README has since been updated.) No code changes
+in this step; all 38 tests passed before the commit.
+
+---
+
+## [G] PROGRESS.md and NOTES.md for Phase 2
+
+`PROGRESS.md`: added the phase table (1 and 2 marked done, 3 in progress at
+the time) and "the three headline numbers" table (retrieval recall 93.6%,
+`aware` accuracy 67.5%, `baseline` accuracy 50.0%).
+
+`NOTES.md`: added the "Answer generation and judge (Phase 2)" section -
+model choices and why the generator/judge pairing is deliberately
+asymmetric, the 5 labels and why `refused` needed to exist separately from
+`incorrect`, the dedup findings (240 raw units -> 200 unique generation
+prompts -> 192 unique judge prompts, and why), the `q011` correction (a
+relabel that looked like same-prompt non-determinism but was actually
+prompt sensitivity - Ram caught this one, recorded exactly as corrected),
+the `q001` split-section case (the concrete motivation for Phase 3's P3-1),
+the corrected `aware`-`incorrect` breakdown, the Step A/B golden-set fixes,
+the "no sources entry != Not covered" analysis mistake (and the SQL `LIKE`
+underscore-wildcard bug found alongside it), calibration status (pending
+at the time), and the three Phase 3 targets this would motivate. No code
+changes; all 38 tests passed.
+
+---
+
+## [P3-1] Sibling-part expansion
+
+`retrieval/sibling_expansion.py`: when a retrieved chunk is part N of a
+chunking-split section, pulls in that section's other parts valid at the
+same version rank, up to a token cap (default 3000, configurable),
+deduplicated, with siblings inserted into the result right after their own
+part rather than reordering everything. Targets the `q001` split-section
+failure directly: retrieving part 1 of 3 is no longer enough to miss part
+3's answer (confirmed later, in `[P3-6]`, as a real fix on that exact row).
+
+Escapes `_`/`%` before building the `LIKE` pattern used to find a chunk's
+sibling parts by section-name prefix - this project's own SQL `LIKE`
+underscore-wildcard bug (documented in `NOTES.md`) had previously only been
+fixed in one-off analysis scripts; this is the first place the fix lands in
+code that ships. 4 new tests (all-parts-returned, no-op on an unsplit
+chunk, token cap respected, version filter respected). Full suite: 42/42.
+
+---
+
+## [P3-2][P3-3] Relevance grade and query rewrite nodes
+
+`graph/grade.py`: one structured-output LLM call returning `{sufficient,
+reason}` - checks whether the retrieved chunks actually answer the question
+for the user's specific version, targeting the "Not covered" fabrication
+failures (later found, in `[P3-6]`, to still fail on this exact point - see
+that entry for why).
+
+`graph/rewrite.py`: one LLM call turning the question into documentation-
+style search vocabulary, run only when the grade says insufficient.
+General instruction only - no per-question examples or synonyms lifted
+from the golden set, per the no-per-question-hacks rule.
+
+`graph/generate.py`: final-answer generation, reusing
+`generate_answers.py`'s `build_context`/`build_messages` unchanged rather
+than duplicating prompt logic.
+
+All three return token usage alongside their result, for P3-5's cost
+tracking. No new tests in this step - exercised together via the graph in
+the next commit, `[P3-4]`.
+
+---
+
+## [P3-4] The graph
+
+`graph/pipeline.py`: one configurable LangGraph state machine -
+`retrieve -> [expand siblings] -> [grade] -> sufficient: generate /
+insufficient+retries left: rewrite -> retrieve again / insufficient+no
+retries: refuse` (the refusal is a fixed template, no LLM call). The
+`enable_siblings`/`enable_grade`/`enable_rewrite` flags select which of
+P3-5's A-D configurations run, so all of B/C/D (and the siblings-off/
+grade-off baseline shape) come from one graph, not four hand-built ones.
+Records the path taken and every LLM call's model + input/output tokens in
+state, for the per-config cost comparison in `[P3-6]`.
+
+7 tests, all mocked (a fake retriever and three fake chat clients standing
+in for grader/rewriter/generator - no DB or API calls): each config's
+routing, the rewrite loop's max-1-retry cap (confirmed by checking
+`retrieve` is called exactly twice and the second call uses the rewritten
+query, not the original question), `llm_calls` recording, and that an
+invalid flag combination (e.g. rewrite without grading) is rejected before
+any node runs. Full suite: 49/49.
+
+---
+
 ## [P3-5] Real runs: B done, C generation done, C judging + D interrupted
 
 Dry-run estimate (logged before any real call): grand total $1.62 against
