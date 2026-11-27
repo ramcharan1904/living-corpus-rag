@@ -1,12 +1,11 @@
 # Phase 2 baseline (frozen)
 
-**Status: Provisional. Human calibration pending. Model-agreement check: 83.3%
-exact (25/30), 100% with correct+partial merged** - this is agreement between
-two different models (the gpt-5.4 judge vs Claude grading the same 30-row
-sample blind), not human calibration; Ram's own hand-grading of this sample
-is still pending (see `docs/AUTONOMOUS_LOG.md`, Step E). The numbers below are
-the retrieval and judge results themselves, which don't depend on
-calibration - only the "is the judge trustworthy" question is partially open.
+**Status: Calibrated. Human agreement: 76.7% exact (23/30), 100% with
+correct+partial merged. Model agreement (judge vs Claude): 83.3% exact
+(25/30), 100% merged.** Both ratings are now in; see the Calibration section
+below for the full breakdown and the 7 human/judge disagreements. The
+retrieval and judge numbers below don't depend on calibration and haven't
+changed.
 
 ## Headline
 
@@ -55,32 +54,48 @@ generation and judging below.
 
 ## Calibration
 
-**Model-agreement check done; human calibration still pending.** Claude graded
-the same blind 30-row sample the judge (gpt-5.4) scored, from
-`eval/calibration/calibration_sample_with_claude_labels.csv` against
-`sample_20261108T211136Z_key.json`:
+Both ratings of the same blind 30-row sample are now in.
 
-- Exact agreement: **25/30 (83.3%)** - just under the 85% informal target.
+### Human (Ram) vs judge
+
+`python -m eval.calibration.score --csv eval/calibration/sample_20261108T211136Z.csv --key eval/calibration/sample_20261108T211136Z_key.json --rater human_label`:
+
+- Exact agreement: **23/30 (76.7%)** - below the 85% informal target.
 - Agreement with `correct`/`partial` merged: **30/30 (100%)**.
-- All 5 disagreements are the same shape: Claude called an answer `correct`
-  where the judge called it `partial` for omitting one documented detail the
-  reference mentions (e.g. `@abc.abstractmethod` on an otherwise-correct
-  "yes, subclass BaseModel and abc.ABC" answer). No disagreement crossed a
-  correctness boundary (`correct`/`partial` vs `wrong_version`/`refused`/
-  `incorrect`) - the two models agree on whether an answer is *right*, and
-  differ only on how strictly to apply the `partial` label to a right answer
-  with one missing nuance.
+- 7 disagreements. 6 of 7 are the judge being the stricter one: human called
+  an answer `correct` where the judge called it `partial` for omitting one
+  documented detail (e.g. not mentioning `@abc.abstractmethod` on an
+  otherwise-right "subclass BaseModel and abc.ABC" answer; not stating that
+  `pydantic.dataclasses` dataclasses aren't a full `BaseModel` replacement).
+  **One disagreement runs the other way** and is worth a closer look: S12
+  (`q004`/v2.13.5), human called `partial`, judge called `correct` - the
+  human's note flags that the generated example uses a bare `BaseModel`
+  while the v2.13.5 docs' own Limitations section says partial validation
+  isn't supported for plain `BaseModel` (only `TypeAdapter`/dataclasses) -
+  a real documented caveat the judge's prompt apparently didn't weigh.
+- No disagreement crossed a correctness boundary (`correct`/`partial` vs
+  `wrong_version`/`refused`/`incorrect`) in either direction.
 
-This is agreement between two different models, not human calibration -
-`eval/calibration/sample_20261108T211136Z.csv`'s `human_label` column is
-still blank (Ram's own grading of this sample hasn't been done). Re-run
-`score.py` once it is:
+### Model agreement (judge vs Claude)
 
-```
-python -m eval.calibration.score --csv eval/calibration/sample_20261108T211136Z.csv \
-    --key eval/calibration/sample_20261108T211136Z_key.json \
-    --rater human_label
-```
+`python -m eval.calibration.score --csv eval/calibration/calibration_sample_with_claude_labels.csv --key eval/calibration/sample_20261108T211136Z_key.json --rater claude_label`:
+
+- Exact agreement: **25/30 (83.3%)**. Merged: **30/30 (100%)**.
+- All 5 disagreements are the same shape as the human ones: Claude called an
+  answer `correct` where the judge called it `partial` for one omitted
+  documented detail. No disagreement crossed a correctness boundary.
+
+### Reading both together
+
+Both raters land in the same place: agreement is **very high once `correct`
+and `partial` are merged (100% both times)**, and essentially every exact
+disagreement is the judge applying `partial` more strictly than a human or a
+second model would for an answer that's substantively right but missing one
+documented nuance. That's a real, now-confirmed calibration finding, not an
+open question any more: **the judge is trustworthy on correctness; its
+`partial` threshold runs stricter than either other rater's.** Per Step E's
+rule, no labels were changed based on this - these are recorded as findings
+for review, not auto-resolved.
 
 ## Breakdown of aware's `incorrect` answers (version_sensitive, 7 of 33)
 

@@ -129,12 +129,19 @@ own text starts with that literal string - never inferred from whether a
 
 ### Calibration result
 
-Model agreement (gpt-5.4 judge vs Claude, same blind 30-row sample): **25/30
-exact (83.3%), 30/30 with correct+partial merged (100%)**. All 5
-disagreements are the judge calling `partial` where Claude called `correct`
-for a right answer missing one documented detail - no disagreement crossed a
-correctness boundary. This is agreement between two models, not human
-calibration - Ram's own grading of this sample is still pending. See
+Both ratings of the same blind 30-row sample are in. **Human (Ram) vs
+judge: 23/30 exact (76.7%), 30/30 merged (100%).** **Model agreement (gpt-5.4
+judge vs Claude): 25/30 exact (83.3%), 30/30 merged (100%).** In both cases,
+nearly every exact disagreement is the same shape - the judge applying
+`partial` more strictly than the other rater for an answer that's
+substantively right but missing one documented detail - and no disagreement
+in either comparison crossed a correctness boundary. One disagreement ran
+the other way and is worth keeping in mind: on `q004`/v2.13.5, Ram's human
+grading caught a real documented caveat (plain `BaseModel` doesn't support
+partial validation per the docs' own Limitations section) that the judge's
+`correct` label missed. Conclusion: **the judge is trustworthy on
+correctness; its `partial` bar runs stricter than a human's or a second
+model's.** Full breakdown and every disagreement:
 `eval/reports/phase2_baseline/README.md`'s Calibration section.
 
 ### Phase 3 targets

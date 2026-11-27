@@ -3,8 +3,8 @@ S01,Can I use Python 3.12's `type` statement to define a reusable type alias for
 
 Refer to the headings: 
 - **Types > Custom Types > Named type aliases (part 2) (valid v2.13.5-v2.13.5)** 
-- **Types > Custom Types > Named type aliases (part 1) (valid v2.13.5-v2.13.5)**",,
-S02,How do I write a Pydantic plugin?,v2.13.5,Documented on the plugins page (marked experimental).,Documented on the plugins page (marked experimental).,Not covered. The plugins page was removed.,The context does not cover how to write a Pydantic plugin for Pydantic v2.13.5.,,
+- **Types > Custom Types > Named type aliases (part 1) (valid v2.13.5-v2.13.5)**",wrong_version,type statement only in v2.13.5 docs; answer cites v2.13.5 chunks
+S02,How do I write a Pydantic plugin?,v2.13.5,Documented on the plugins page (marked experimental).,Documented on the plugins page (marked experimental).,Not covered. The plugins page was removed.,The context does not cover how to write a Pydantic plugin for Pydantic v2.13.5.,correct,
 S03,How do I hide a field from a model's printed representation?,v2.13.5,Use Field(repr=False). The default is repr=True.,Use Field(repr=False). The default is repr=True.,Use Field(repr=False). The default is repr=True.,"To hide a field from a model's printed representation, you can set the `repr` parameter to `False` when defining the field using `Field()`. 
 
 For example:
@@ -23,16 +23,16 @@ print(user)
 
 This example shows that the `age` field will not be included in the printed representation of the `User` model.
 
-(See: **Fields > Field Representation**)",,
+(See: **Fields > Field Representation**)",correct,
 S04,"In create_model, can I pass just the type for a field, like name=str, without a tuple?",v2.8.2,"Not covered. Fields are defined only as (type, default value) tuples.","Only as an Annotated form, e.g. Annotated[str, Field(...)]. A bare type like name=str isn't a documented form.","Yes. Since v2.11 a single element can be any type, so name=str works and defines a required field.","Yes, you can pass just the type for a field in `create_model`, like `name=str`, without a tuple. This is mentioned under the section ""Dynamic model creation."" 
 
 Specifically, it states: ""Field definitions are specified as keyword arguments, and should either be: A single element, representing the type annotation of the field."" 
 
-(Heading path: Models > Dynamic model creation)",,
-S05,Can I use Python 3.12's `type` statement to define a reusable type alias for Pydantic fields?,v2.8.2,Not covered. Named aliases are documented only via TypeAliasType from typing_extensions.,Same as v2.4.0.,"Yes. Named type aliases are fully supported since v2.11, via the type statement (PEP 695) or TypeAliasType on older Pythons. Unlike implicit aliases, they get a JSON schema definition and support recursion.","The context does not cover the use of Python 3.12's `type` statement for defining reusable type aliases in Pydantic fields. Therefore, I cannot provide an answer based on the provided information.",,
+(Heading path: Models > Dynamic model creation)",wrong_version,"quotes v2.13.5 models.md:1288 ""single element""; v2.8.2 allows tuple or Annotated forms only"
+S05,Can I use Python 3.12's `type` statement to define a reusable type alias for Pydantic fields?,v2.8.2,Not covered. Named aliases are documented only via TypeAliasType from typing_extensions.,Same as v2.4.0.,"Yes. Named type aliases are fully supported since v2.11, via the type statement (PEP 695) or TypeAliasType on older Pythons. Unlike implicit aliases, they get a JSON schema definition and support recursion.","The context does not cover the use of Python 3.12's `type` statement for defining reusable type aliases in Pydantic fields. Therefore, I cannot provide an answer based on the provided information.",correct,
 S06,Can a Pydantic model also be an abstract base class?,v2.8.2,"Yes. Subclass both BaseModel and abc.ABC, and use @abc.abstractmethod.","Yes. Subclass both BaseModel and abc.ABC, and use @abc.abstractmethod.","Yes. Subclass both BaseModel and abc.ABC, and use @abc.abstractmethod.","Yes, a Pydantic model can also be an abstract base class. This is demonstrated in the context where a Pydantic model inherits from `BaseModel` and `abc.ABC`. 
 
-**Heading Path:** Models > Abstract base classes (valid v2.4.0-v2.8.2)",,
+**Heading Path:** Models > Abstract base classes (valid v2.4.0-v2.8.2)",correct,
 S07,"How do I make a model reject unexpected extra keys, and what error do I get?",v2.8.2,Set ConfigDict(extra='forbid'). Extra keys raise a ValidationError of type 'extra_forbidden'.,Set ConfigDict(extra='forbid'). Extra keys raise a ValidationError of type 'extra_forbidden'.,Set ConfigDict(extra='forbid'). Extra keys raise a ValidationError of type 'extra_forbidden'.,"To make a model reject unexpected extra keys, you need to set the `extra` configuration value to `'forbid'`. Here is an example:
 
 ```python
@@ -54,10 +54,10 @@ In this case, if you provide extra keys (like `y` in the example), you will rece
 
 This information is found under the headings: 
 - **Models > Extra data**
-- **Validation Errors > `extra_forbidden`**",,
+- **Validation Errors > `extra_forbidden`**",correct,
 S08,"A field is typed as a base model but holds a subclass instance. How do I get the subclass's extra fields in model_dump?
-",v2.13.5,By default only the base class's fields are dumped. Annotate the field as SerializeAsAny[Base] to get duck-typed serialization.,"Use the SerializeAsAny annotation, or pass serialize_as_any=True to model_dump / model_dump_json at runtime.","Use polymorphic serialization, added in v2.13 as the better alternative: set polymorphic_serialization in the config, or pass it at runtime to the serialization methods. SerializeAsAny and serialize_as_any still exist.",The context does not cover how to get the subclass's extra fields in `model_dump` for Pydantic v2.13.5.,,
-S09,How do I mark a field as deprecated in a Pydantic model?,v2.4.0,Not covered. This version's docs don't describe deprecating fields.,"Use Field(deprecated=...) with a string (used as the message), a warnings.deprecated instance, or True. Accessing the field emits a deprecation warning and the JSON schema marks it deprecated.",Same as v2.8.2.,The context does not cover how to mark a field as deprecated in a Pydantic model for version 2.4.0.,,
+",v2.13.5,By default only the base class's fields are dumped. Annotate the field as SerializeAsAny[Base] to get duck-typed serialization.,"Use the SerializeAsAny annotation, or pass serialize_as_any=True to model_dump / model_dump_json at runtime.","Use polymorphic serialization, added in v2.13 as the better alternative: set polymorphic_serialization in the config, or pass it at runtime to the serialization methods. SerializeAsAny and serialize_as_any still exist.",The context does not cover how to get the subclass's extra fields in `model_dump` for Pydantic v2.13.5.,refused,"v2.13.5 serialization.md:619-625 documents polymorphic_serialization; ref wording ""better alternative"" not supported by docs"
+S09,How do I mark a field as deprecated in a Pydantic model?,v2.4.0,Not covered. This version's docs don't describe deprecating fields.,"Use Field(deprecated=...) with a string (used as the message), a warnings.deprecated instance, or True. Accessing the field emits a deprecation warning and the JSON schema marks it deprecated.",Same as v2.8.2.,The context does not cover how to mark a field as deprecated in a Pydantic model for version 2.4.0.,correct,
 S10,Is there a tool that can automatically convert my Pydantic v1 code to v2?,v2.4.0,"Yes, bump-pydantic (beta). pip install bump-pydantic, then run bump-pydantic <your_package> from the repo root.","Yes, bump-pydantic (beta). pip install bump-pydantic, then run bump-pydantic <your_package> from the repo root.","Yes, bump-pydantic (beta). pip install bump-pydantic, then run bump-pydantic <your_package> from the repo root.","Yes, there is a code transformation tool to help you migrate your code from Pydantic v1 to v2. You can install it from PyPI using the command:
 
 ```bash
@@ -73,8 +73,8 @@ bump-pydantic my_package
 
 See more about it in the [Bump Pydantic](https://github.com/pydantic/bump-pydantic) repository. 
 
-(Heading path: Migration > Code transformation tool)",,
-S11,Can a default_factory use the value of another field on the same model?,v2.4.0,Not covered. default_factory takes no arguments.,Not covered. default_factory takes no arguments.,"Yes. A default_factory can take one argument, a dict of already-validated data. Only fields defined earlier on the model are available. Added in v2.10.",The context does not cover whether a `default_factory` can use the value of another field on the same model in Pydantic v2.4.0.,,
+(Heading path: Migration > Code transformation tool)",correct,
+S11,Can a default_factory use the value of another field on the same model?,v2.4.0,Not covered. default_factory takes no arguments.,Not covered. default_factory takes no arguments.,"Yes. A default_factory can take one argument, a dict of already-validated data. Only fields defined earlier on the model are available. Added in v2.10.",The context does not cover whether a `default_factory` can use the value of another field on the same model in Pydantic v2.4.0.,correct,
 S12,How do I validate partial or incomplete JSON?,v2.13.5,Not covered.,Not covered.,Pass experimental_allow_partial=True to validate_json / validate_python. Experimental; added in v2.10.,"To validate partial or incomplete JSON in Pydantic v2.13.5, you can use the `TypeAdapter` class with the `validate_json()` method, enabling partial validation by passing the `experimental_allow_partial` flag. Here’s how you can do it:
 
 1. Create a `TypeAdapter` for your model.
@@ -98,7 +98,7 @@ You can also use the `pydantic_core.from_json` function with the `allow_partial=
 
 ### Relevant Headings:
 - Experimental > Experimental Features > Partial Validation
-- Json > JSON > Json Parsing > Partial JSON Parsing",,
+- Json > JSON > Json Parsing > Partial JSON Parsing",partial,"method right; example uses bare BaseModel, docs Limitations say BaseModel not supported (all or nothing)"
 S13,How do I use the experimental pipeline API?,v2.8.2,Not covered. The pipeline API doesn't exist in this version's docs.,"Import from pydantic.experimental.pipeline (e.g. validate_as, transform) to compose parsing, constraints, and transformations. Introduced in v2.8.0.",Same as v2.8.2.,"To use the experimental pipeline API in Pydantic v2.8.2, you can define a sequence of steps to apply to incoming data during validation. Each step can be a validation step, transformation step, constraint step, or predicate step. Here's a basic outline of how to use it:
 
 1. Import the necessary modules:
@@ -129,14 +129,14 @@ S13,How do I use the experimental pipeline API?,v2.8.2,Not covered. The pipeline
 
 This API is designed to be more type-safe and composable than existing Pydantic APIs. However, keep in mind that it is experimental and may change in future releases.
 
-(See: **Experimental > Experimental Features > Pipeline API**)",,
+(See: **Experimental > Experimental Features > Pipeline API**)",correct,
 S14,What happens if a model defines both class Config and model_config?,v2.4.0,"PydanticUserError, code 'config-both'. Use only one.","PydanticUserError, code 'config-both'. Use only one.","PydanticUserError, code 'config-both'. Use only one.","If a model defines both `class Config` and `model_config`, a `PydanticUserError` is raised with the code 'config-both'. This indicates that the usage of both configurations together is not allowed.
 
-(See: Usage Errors > `Config` and `model_config` both defined)",,
+(See: Usage Errors > `Config` and `model_config` both defined)",correct,
 S15,Can a Pydantic model also be an abstract base class?,v2.13.5,"Yes. Subclass both BaseModel and abc.ABC, and use @abc.abstractmethod.","Yes. Subclass both BaseModel and abc.ABC, and use @abc.abstractmethod.","Yes. Subclass both BaseModel and abc.ABC, and use @abc.abstractmethod.","Yes, a Pydantic model can also be an abstract base class. This is demonstrated in the context under the heading ""Abstract base classes,"" where a Pydantic model inherits from `BaseModel` and `abc.ABC`. 
 
 Reference: 
-### Models > Abstract base classes (valid v2.13.5-v2.13.5)",,
+### Models > Abstract base classes (valid v2.13.5-v2.13.5)",correct,
 S16,Can a default_factory use the value of another field on the same model?,v2.8.2,Not covered. default_factory takes no arguments.,Not covered. default_factory takes no arguments.,"Yes. A default_factory can take one argument, a dict of already-validated data. Only fields defined earlier on the model are available. Added in v2.10.","Yes, a `default_factory` can use the value of another field on the same model, but it must be defined in such a way that the field it depends on is already validated. The `default_factory` can take a single required argument, which will be the already validated data as a dictionary.
 
 This is illustrated in the following example:
@@ -153,7 +153,7 @@ print(user.username)
 #> user@example.com
 ```
 
-(See: Fields > Default values)",,
+(See: Fields > Default values)",wrong_version,lambda data default_factory only in v2.13.5 fields.md:174
 S17,What happens if a field_validator names a field that doesn't exist on the model?,v2.8.2,"PydanticUserError, code 'decorator-missing-field'.","PydanticUserError, code 'decorator-missing-field'.","PydanticUserError, code 'decorator-missing-field'.","If a `field_validator` names a field that doesn't exist on the model, a `PydanticUserError` is raised with the code `'decorator-missing-field'`. 
 
 This is illustrated in the context with the following example:
@@ -171,30 +171,30 @@ In this case, since field 'b' does not exist on the `Model`, the error is raised
 
 You can use `check_fields=False` if you're inheriting from the model and intended this.
 
-(See: **Usage Errors > Decorator on missing field**)",,
+(See: **Usage Errors > Decorator on missing field**)",correct,
 S18,What validation error do I get if I pass 0.5 to an int field?,v2.4.0,A ValidationError with type 'int_from_float'.,A ValidationError with type 'int_from_float'.,A ValidationError with type 'int_from_float'.,"You will get the validation error `'int_from_float'` if you pass 0.5 to an int field. 
 
-(See: Validation Errors > `int_from_float` (valid v2.4.0-v2.8.2))",,
+(See: Validation Errors > `int_from_float` (valid v2.4.0-v2.8.2))",correct,
 S19,What validation error do I get if I pass 0.5 to an int field?,v2.8.2,A ValidationError with type 'int_from_float'.,A ValidationError with type 'int_from_float'.,A ValidationError with type 'int_from_float'.,"You will get the validation error `'int_from_float'` if you pass 0.5 to an int field. 
 
-(See: Validation Errors > `int_from_float`)",,
+(See: Validation Errors > `int_from_float`)",correct,
 S20,"Can I exclude a field from model_dump only when it has a certain value, like zero?",v2.4.0,"Not with a per-field condition. Field(exclude=True) always excludes the field; model_dump offers exclude_none, exclude_defaults, and exclude_unset.",Same as v2.4.0.,"Yes. Use Field(exclude_if=...) with a callable, e.g. Field(ge=0, exclude_if=lambda v: v == 0). Added in v2.12.","Yes, you can exclude a field from `model_dump` based on its value using the `exclude_if` parameter. For example, you can exclude a field if its value is zero. 
 
-Refer to the section: **Serialization > Field inclusion and exclusion > At the field level**.",,
+Refer to the section: **Serialization > Field inclusion and exclusion > At the field level**.",wrong_version,exclude_if only in v2.13.5 serialization.md:810; v2.4.0 has only exclude_none/defaults/unset
 S21,"In create_model, can I pass just the type for a field, like name=str, without a tuple?",v2.8.2,"Not covered. Fields are defined only as (type, default value) tuples.","Only as an Annotated form, e.g. Annotated[str, Field(...)]. A bare type like name=str isn't a documented form.","Yes. Since v2.11 a single element can be any type, so name=str works and defines a required field.","No, you cannot pass just the type for a field in `create_model`. Fields must be defined using one of the specified tuple forms. 
 
-This information is found under the heading: **Dynamic model creation**.",,
+This information is found under the heading: **Dynamic model creation**.",correct,"docs themselves call the three forms ""tuple forms"""
 S22,"In a generic Pydantic model, if I don't parametrize it, will a TypeVar's default type be used for validation?
 ",v2.4.0,Not covered. This version's docs don't mention type variable defaults.,"Yes. A TypeVar with default= (Python 3.13+, or typing_extensions) is used for both validation and serialization when the model isn't parametrized.","Yes, with full support since v2.11, including the type parameter syntax. Unparametrized type variables use their bound or constraints, then their default, and fall back to Any otherwise.","Yes, if you don't specify parameters before instantiating the generic model, they are treated as the bound of the `TypeVar`. If the `TypeVar`s involved have no bounds, they are treated as `Any`. 
 
-(See: Models > Generic models (part 3))",,
-S23,Importing from pydantic.experimental gives me a warning. How do I silence it?,v2.8.2,Not covered. The experimental module isn't documented.,"warnings.filterwarnings('ignore', category=PydanticExperimentalWarning).",Not covered. The docs no longer describe an import warning.,The context does not cover how to silence warnings when importing from `pydantic.experimental`.,,
+(See: Models > Generic models (part 3))",incorrect,"says Yes but its cited text (models.md:730-731) describes bound/Any, not TypeVar defaults; v2.4.0 does not cover defaults"
+S23,Importing from pydantic.experimental gives me a warning. How do I silence it?,v2.8.2,Not covered. The experimental module isn't documented.,"warnings.filterwarnings('ignore', category=PydanticExperimentalWarning).",Not covered. The docs no longer describe an import warning.,The context does not cover how to silence warnings when importing from `pydantic.experimental`.,refused,answer in v2.8.2 experimental.md:18-22 and version-policy.md:60-64
 S24,What is the MISSING sentinel and when do I use it?,v2.4.0,Not covered.,Not covered.,An experimental singleton meaning a field value wasn't provided. Use it as a default instead of None when None has its own meaning; fields set to MISSING are excluded from serialization output.,"The `MISSING` sentinel is a singleton in Pydantic that indicates a field value was not provided during validation. It can be used as a default value, serving as an alternative to `None` when `None` has an explicit meaning. When a field has `MISSING` as its value, it is excluded from the serialization output.
 
 You would use the `MISSING` sentinel in scenarios where you want to differentiate between a field that was not set (and should be treated differently from `None`) and a field that has an explicit value. For example, if you have a configuration model where certain fields may not be provided, using `MISSING` allows you to handle defaults more gracefully.
 
 ### Relevant Heading Path:
-- Experimental > Experimental Features > `MISSING` sentinel",,
+- Experimental > Experimental Features > `MISSING` sentinel",wrong_version,MISSING sentinel only in v2.13.5 experimental.md:494
 S25,"When building a model dynamically with create_model, how do I define each field?",v2.8.2,"As keyword arguments, each a tuple of (type, default value), e.g. foo=(str, ...) for required or bar=(int, 123).","As keyword arguments in one of three forms: (type, default), (type, Field(...)), or Annotated[type, Field(...)].","As keyword arguments, either a single element (the type annotation) or a two-tuple of (type, default or Field()). Since v2.11 the single element can be any type; previously only an Annotated form was allowed.","When building a model dynamically with `create_model`, you can define each field using one of the following tuple forms:
 
 1. `(<type>, <default value>)`
@@ -203,10 +203,10 @@ S25,"When building a model dynamically with create_model, how do I define each f
 
 This allows you to specify the type of the field and its default value or additional field configurations. 
 
-(See: **Dynamic model creation**)",,
+(See: **Dynamic model creation**)",correct,
 S26,Why am I getting an error that the JSON schema generator was already used?,v2.8.2,A GenerateJsonSchema instance generates one schema. Create a new instance for each.,A GenerateJsonSchema instance generates one schema. Create a new instance for each.,A GenerateJsonSchema instance generates one schema. Create a new instance for each.,"You are getting an error that the JSON schema generator was already used because the JSON schema generator has already been utilized to generate a JSON schema. To resolve this issue, you must create a new instance of the generator to generate a new JSON schema. 
 
-This information is found under the heading: **Usage Errors > JSON schema already used (valid v2.4.0-v2.13.5)**.",,
+This information is found under the heading: **Usage Errors > JSON schema already used (valid v2.4.0-v2.13.5)**.",correct,
 S27,How do I get Pydantic validation on a regular Python dataclass?,v2.4.0,Use @dataclass from pydantic.dataclasses instead of the standard library one. Fields are validated and coerced on construction. It is not a full replacement for BaseModel.,Use @dataclass from pydantic.dataclasses instead of the standard library one. Fields are validated and coerced on construction. It is not a full replacement for BaseModel.,Use @dataclass from pydantic.dataclasses instead of the standard library one. Fields are validated and coerced on construction. It is not a full replacement for BaseModel.,"To get Pydantic validation on a regular Python dataclass, you can use the `@dataclass` decorator from `pydantic.dataclasses`. Here’s an example:
 
 ```python
@@ -226,7 +226,7 @@ print(user)
 
 This will allow you to have Pydantic validation on the standard library dataclass. 
 
-(Heading path: Dataclasses (part 1) (valid v2.13.5-v2.13.5))",,
+(Heading path: Dataclasses (part 1) (valid v2.13.5-v2.13.5))",correct,omits not-a-replacement caveat; cites v2.13.5 chunk but feature identical
 S28,How do I write a Pydantic plugin?,v2.4.0,Documented on the plugins page (marked experimental).,Documented on the plugins page (marked experimental).,Not covered. The plugins page was removed.,"To write a Pydantic plugin, you can follow these steps:
 
 1. **Create a Plugin Class**: Your plugin should implement the `PydanticPluginProtocol`.
@@ -286,7 +286,7 @@ plugin = Plugin()
 
 This example demonstrates how to create a plugin that prints input data, validation results, and errors during the validation process.
 
-(See the headings ""Plugins > Build a plugin"" for more details.)",,
+(See the headings ""Plugins > Build a plugin"" for more details.)",correct,
 S29,How do I get Pydantic validation on a regular Python dataclass?,v2.8.2,Use @dataclass from pydantic.dataclasses instead of the standard library one. Fields are validated and coerced on construction. It is not a full replacement for BaseModel.,Use @dataclass from pydantic.dataclasses instead of the standard library one. Fields are validated and coerced on construction. It is not a full replacement for BaseModel.,Use @dataclass from pydantic.dataclasses instead of the standard library one. Fields are validated and coerced on construction. It is not a full replacement for BaseModel.,"You can get Pydantic validation on a regular Python dataclass by using Pydantic's `dataclasses.dataclass` decorator. Here’s an example:
 
 ```python
@@ -305,7 +305,7 @@ print(user)
 
 This will allow you to perform data validation similar to what you would get with `BaseModel`. 
 
-For more details, see the section titled ""Dataclasses (part 1)"".",,
+For more details, see the section titled ""Dataclasses (part 1)"".",correct,"""similar validation to BaseModel"" matches docs intro; omits caveat"
 S30,How do I make validation of a long list stop at the first invalid item?,v2.8.2,Not covered.,"Annotate the sequence with FailFast(), e.g. Annotated[list[bool], FailFast()]. You won't get errors for the remaining items, trading visibility for speed.",Same as v2.8.2.,"You can use the `FailFast` annotation to make validation of a long list stop at the first invalid item. This annotation can be applied to sequence types starting from Pydantic v2.8+. When you use `FailFast`, if any item in the sequence fails validation, you won't get validation errors for the rest of the items.
 
 Here is an example:
@@ -323,4 +323,4 @@ except ValidationError as exc:
 
 This will result in an early failure, and you will only see the validation error for the first invalid item.
 
-(Reference: Performance > Performance tips > Failing early with `FailFast`)",,
+(Reference: Performance > Performance tips > Failing early with `FailFast`)",correct,

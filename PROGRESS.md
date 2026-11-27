@@ -5,16 +5,17 @@
 | phase | description | status |
 |---|---|---|
 | 1 | Medallion ingestion (Bronze/Silver/Gold), pgvector + BM25/hybrid retrieval, retrieval eval harness | 100% |
-| 2 | Answer generation (aware vs baseline) + LLM judge, golden-set fixes, frozen baseline | 100%* |
+| 2 | Answer generation (aware vs baseline) + LLM judge, golden-set fixes, frozen baseline, calibrated | 100% |
 | 3 | LangGraph loop: sibling-part expansion, relevance grading, query rewrite; A-D ablation | 100% |
 
-\* Phase 2's own numbers (retrieval, generation, judging) are complete and frozen in
-`eval/reports/phase2_baseline/`. Model-agreement calibration (judge vs Claude) is
-done (83.3% exact, 100% merged); human calibration of the LLM judge is still
-pending - see that folder's README for the exact status line.
+Phase 2's own numbers (retrieval, generation, judging) are complete and frozen in
+`eval/reports/phase2_baseline/`. Both calibration ratings are now in: human (Ram)
+vs judge 76.7% exact / 100% merged, model agreement (judge vs Claude) 83.3% exact
+/ 100% merged - see that folder's README for the full breakdown and every
+disagreement.
 
-**Overall: ~95%** (Phases 1-3 substantively complete; only Ram's own human
-calibration grading remains open).
+**Overall: 100%** (Phases 1-3 complete, judge calibrated against both a human
+and a second model).
 
 ## The headline numbers
 
@@ -43,3 +44,7 @@ topically relevant but version-wrong), and cost materially more tokens to do it.
   and finished Phase 3 (configs C and D generated/judged for real; full A-D
   ablation written up in `eval/reports/phase3/README.md`). Total real API
   spend this session: $1.0050 of the $10 budget.
+- **2026-11-26**: Ram graded the 30-row calibration sample by hand. Human vs
+  judge: 76.7% exact, 100% merged, 7 disagreements (6 judge-stricter, 1 where
+  the human caught a documented caveat the judge missed). This was the one
+  item left open from the autonomous run - the project is now complete.

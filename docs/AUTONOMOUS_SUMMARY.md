@@ -9,6 +9,14 @@ suspected golden-set issues, what still needs human review, and total spend.
 **This run stops here. Phase 4 was not started, per the task's own
 instruction.**
 
+> **Update, 2026-11-26**: the one item this report listed as needing human
+> review - Ram's hand-grading of the 30-row calibration sample - is now
+> done. Human vs judge: 76.7% exact, 100% merged, 7 disagreements (6
+> judge-stricter on `partial`, 1 where Ram caught a documented caveat the
+> judge missed). See `docs/AUTONOMOUS_LOG.md`'s closing `[E]` entry and
+> `eval/reports/phase2_baseline/README.md`'s Calibration section for the
+> full breakdown. Nothing else in this report has changed.
+
 ## What was done
 
 **Part 1 - close Phase 2:**

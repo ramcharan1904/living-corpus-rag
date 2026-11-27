@@ -320,3 +320,29 @@ and `NOTES.md` (filled in the "LangGraph loop (Phase 3)" section the Phase
 2 section forward-referenced, and the "Calibration result" placeholder with
 Step E's actual numbers). 57/57 tests pass (no code changed - this step was
 report-writing from already-generated, already-committed-to-cache data).
+
+---
+
+## [E] Closed: human grading received
+
+Ram hand-graded all 30 rows of `sample_20261108T211136Z.csv` (`human_label`
+column) - verified first that every row was filled in and used one of the 5
+valid labels before scoring, same checks `score.py` already enforces.
+
+`python -m eval.calibration.score --csv eval/calibration/sample_20261108T211136Z.csv --key eval/calibration/sample_20261108T211136Z_key.json --rater human_label`:
+**23/30 exact (76.7%), 30/30 merged (100%)**, 7 disagreements. 6 of 7 are the
+same pattern already seen in the judge-vs-Claude comparison (judge marks
+`partial` for a right answer missing one documented detail). The 7th runs
+the other way: on `q004`/v2.13.5, Ram's note points out the generated
+example uses a bare `BaseModel`, but the docs' own Limitations section says
+partial validation isn't supported for plain `BaseModel` - a real caveat
+the judge's `correct` label missed. No disagreement in either direction
+crossed a correctness boundary.
+
+This closes the one item left open at the end of the autonomous run.
+Updated `eval/reports/phase2_baseline/README.md` (status line + full
+Calibration section with both ratings side by side), `NOTES.md`'s
+Calibration result section, and `PROGRESS.md` (overall 100%). Per Step E's
+own rule, no labels were changed based on these disagreements - they're
+recorded as findings, not auto-resolved. 57/57 tests still pass (no code
+changed).
