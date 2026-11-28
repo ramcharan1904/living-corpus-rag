@@ -45,6 +45,14 @@ correct/not-correct and on every failure label (`wrong_version`, `refused`,
 correct/partial boundary, with the judge stricter in 6 of 7. Labels were
 human-graded with AI assistance, each verified against the source docs.
 Differences under ~5 rows in correct-only accuracy are within judge noise.
+Golden references verified: all 18 version-dependent references in the
+calibration sample (the `version_sensitive`/`new_feature`/`removed` rows -
+the other 12 are `version_stable`, one identical answer across versions, so
+there's nothing version-specific to check) were checked against the ingested
+docs (`bronze/`), with no errors found. (S08/`q022`/v2.13.5 was flagged
+mid-check as a possible error; re-verified directly against
+`bronze/v2.13.5/docs/concepts/serialization.md` and the `chunks` table, it's
+correct - see the updated human_note in the calibration CSV.)
 
 ## Real API cost (this session, phase3_experiment.py's spend tracker)
 
@@ -148,20 +156,6 @@ an answer and the grader wrongly called the context insufficient) - roughly
 the same magnitude as Phase 2's own baseline over-refusal rate (4/120), so
 the grading node trades one flavor of error for another rather than
 eliminating error.
-
-## Known issues
-
-**S08 (`q022`/v2.13.5) golden reference looks fabricated.** The reference
-answer says `polymorphic_serialization` is "added in v2.13 as the better
-alternative" for dumping a subclass's extra fields. Checked directly against
-the ingested corpus: `polymorphic_serialization` does not appear anywhere in
-the actual v2.13.5 docs - the only hits for that string in this repo are the
-golden reference itself (`eval/golden/questions.yaml`) and files derived from
-it (the calibration CSV, `judged.json`, `retrieval_results.json`). The v2.13.5
-docs only ever discuss `SerializeAsAny`/`serialize_as_any` for this case, the
-same mechanism as v2.4.0 and v2.8.2. This looks like an invented feature name
-in the golden set, not a retrieval or judge failure. **Not fixed here** - per
-this task's scope, the golden set is not being edited yet.
 
 ## How to reproduce
 
