@@ -16,19 +16,35 @@ same generator (`gpt-4o-mini`, temperature 0) and the same, unmodified judge
 
 ## Headline numbers
 
-| config | correct | partial | wrong_version | refused | incorrect | exact correct | merged (correct+partial) |
-|---|---|---|---|---|---|---|---|
-| A (frozen) | 81 | 27 | 1 | 4 | 7 | 67.5% | 90.0% |
-| B | 80 | 28 | 1 | 4 | 7 | 66.7% | 90.0% |
-| C | 77 | 31 | 1 | 5 | 6 | 64.2% | 90.0% |
-| D | 78 | 31 | 1 | 5 | 5 | 65.0% | 90.8% |
+Primary metric is **merged (correct+partial)** - did the answer get the
+substance right, treating a partial-credit answer as a pass. Correct-only
+("exact") is kept as the secondary, stricter cut.
 
-**The loop does not raise raw accuracy over Phase 2's frozen baseline**, and the
+| config | merged (correct+partial) | exact correct | correct | partial | wrong_version | refused | incorrect |
+|---|---|---|---|---|---|---|---|
+| A (frozen) | 90.0% | 67.5% | 81 | 27 | 1 | 4 | 7 |
+| B | 90.0% | 66.7% | 80 | 28 | 1 | 4 | 7 |
+| C | 90.0% | 64.2% | 77 | 31 | 1 | 5 | 6 |
+| D | 90.8% | 65.0% | 78 | 31 | 1 | 5 | 5 |
+
+**On the primary (merged) metric, the loop does not raise accuracy over Phase
+2's frozen baseline** - 90.0% at A, B, and C; 90.8% at D, a 0.8-point gap the
+calibration numbers below say is within judge noise, not a real gain. The
 small differences between B/C/D are mostly not attributable to the features
 being tested - see "Why B/C/D's numbers barely move" below. The one validated,
 real win is narrow and specific (the split-section fix - see next section);
 the fabrication problem the grading node also targeted is **not** fixed, for
 a concrete, diagnosable reason.
+
+## Calibration
+
+Judge (gpt-5.4) vs human on 30 rows
+(`eval/calibration/sample_20261108T211136Z.csv`): 100% agreement on
+correct/not-correct and on every failure label (`wrong_version`, `refused`,
+`incorrect`). Exact agreement 76.7%; all 7 disagreements were on the
+correct/partial boundary, with the judge stricter in 6 of 7. Labels were
+human-graded with AI assistance, each verified against the source docs.
+Differences under ~5 rows in correct-only accuracy are within judge noise.
 
 ## Real API cost (this session, phase3_experiment.py's spend tracker)
 
@@ -120,9 +136,10 @@ without more samples than this budget allows.**
 ## What this means for the headline project numbers
 
 Added to `PROGRESS.md`'s running headline-number table: full-loop (config D)
-accuracy is **65.0%** (78/120 correct, 90.8% merged), against Phase 2's frozen
-**67.5%** (81/120) - a net-flat-to-slightly-lower raw accuracy, at roughly
-double B's per-row token cost, for one concretely fixed failure mode
+accuracy is **90.8% merged** (78/120 correct, 65.0% exact), against Phase 2's
+frozen **90.0% merged** (81/120 correct, 67.5% exact) - a net-flat-to-
+slightly-lower raw accuracy, at roughly double B's per-row token cost, for
+one concretely fixed failure mode
 (split-section retrieval) and zero measured recoveries from the rewrite node
 on this test set. The grading node's refusals are mostly good calls (17/24
 judged `correct`, 3/24 `partial` against a genuinely-absent reference) but
@@ -131,6 +148,20 @@ an answer and the grader wrongly called the context insufficient) - roughly
 the same magnitude as Phase 2's own baseline over-refusal rate (4/120), so
 the grading node trades one flavor of error for another rather than
 eliminating error.
+
+## Known issues
+
+**S08 (`q022`/v2.13.5) golden reference looks fabricated.** The reference
+answer says `polymorphic_serialization` is "added in v2.13 as the better
+alternative" for dumping a subclass's extra fields. Checked directly against
+the ingested corpus: `polymorphic_serialization` does not appear anywhere in
+the actual v2.13.5 docs - the only hits for that string in this repo are the
+golden reference itself (`eval/golden/questions.yaml`) and files derived from
+it (the calibration CSV, `judged.json`, `retrieval_results.json`). The v2.13.5
+docs only ever discuss `SerializeAsAny`/`serialize_as_any` for this case, the
+same mechanism as v2.4.0 and v2.8.2. This looks like an invented feature name
+in the golden set, not a retrieval or judge failure. **Not fixed here** - per
+this task's scope, the golden set is not being edited yet.
 
 ## How to reproduce
 

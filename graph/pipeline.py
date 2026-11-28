@@ -87,8 +87,8 @@ def build_graph(
     rewriter_model: str | None = None,
     rewriter_temperature: float | None = 0.0,
     enable_siblings: bool = True,
-    enable_grade: bool = True,
-    enable_rewrite: bool = True,
+    enable_grade: bool = False,
+    enable_rewrite: bool = False,
     token_cap: int = DEFAULT_TOKEN_CAP,
     max_rewrites: int = 1,
 ):
