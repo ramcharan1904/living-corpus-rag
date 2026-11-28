@@ -185,3 +185,69 @@ test set, at roughly double B's per-row token cost. The grading node is a
 real but imperfect trade: 20/24 of its refusals are good or close calls
 against the reference, but 4/24 are new false refusals, about the same
 magnitude as Phase 2's own baseline over-refusal rate.
+
+### 2026-11-28: Parent-section expansion (F1/F2): tried and reverted
+
+Motivated by `eval/reports/rerank_ceiling/`: several retrieval misses had a
+top-5 chunk sharing the gold chunk's immediate parent heading, suggesting a
+"pull in sibling subsections" expansion (distinct from `sibling_expansion.py`'s
+same-section split-part pulling) might recover them. Built as
+`retrieval/parent_expansion.py` plus two `graph/pipeline.py` configs on top of
+B: **F1** (expand on every query) and **F2** (generate first with a
+structured `covered` self-report; only expand and regenerate once if
+`covered=False`). Ran both for real over all 120 version-aware rows,
+unchanged judge.
+
+**Results vs B** (120 rows each): B is 66.7% correct-only / 90.0% merged.
+F1 is 65.8% / 88.3%. F2 is 61.7% / 88.3%. Both configs land *below* B on
+every accuracy metric, at ~40% more tokens/query (B: 2,396; F1: 3,421; F2:
+3,353) for a combined generation+judging cost of $0.34 (F1) and $0.40 (F2).
+Not a win on any axis.
+
+**The one real recovery**: `q022`/v2.13.5 (`refused` -> `partial` in both
+F1 and F2) - parent expansion correctly pulled in chunk 738
+(`polymorphic_serialization`) and the generator used it.
+
+**A retrieval fix that didn't become a generation fix**: `q022`/v2.4.0 was
+expected to recover too (same parent-sharing pattern), but didn't. Traced it
+directly - the correct gold chunk (111, "Serializing with duck-typing") WAS
+successfully pulled into context by parent expansion, confirmed by
+re-running retrieve -> expand -> expand_parents for this exact row. The
+generator still answered wrong (`extra='allow'`, a real but version-wrong
+feature) despite having the right material available. Having the answer in
+context isn't sufficient if the model doesn't use it - a different failure
+mode than "retrieval never found it."
+
+**Dangerous regressions**: `q021`/v2.8.2 and `q028`/v2.4.0 both have a
+reference starting "Not covered" - B correctly refused/admitted it on both.
+After parent expansion, F1 *and* F2 both fabricated a plausible-sounding,
+version-wrong answer from the newly-added adjacent material (judged
+`wrong_version` on both). This is exactly the failure mode flagged before
+building this: widening the context pool gives the generator more to seize
+on, not just more chance of containing the right answer.
+
+**F2's mechanism, traced directly**: for both regressions, F2's first
+`generate_coverage` call correctly self-reported `covered=False` - matching
+B's correct refusal, so the coverage check itself worked. The failure
+happened on the retry: parent expansion added more context, and the second
+`generate` call (plain, not structured) used it to fabricate instead of
+refusing again. The self-coverage check is never re-applied after the
+retry, so nothing catches a fabrication introduced by the fix itself.
+
+**Decision: reverted.** `retrieval/parent_expansion.py` deleted;
+`enable_parent_expansion`/`enable_coverage_retry` and their graph wiring
+removed from `graph/pipeline.py`; `generate_answer_with_coverage` removed
+from `graph/generate.py`; F1/F2 removed from `eval/phase3_experiment.py`'s
+CONFIGS. Not building further on parent expansion - the dangerous-regression
+rate (2/120, both configs, same root cause) isn't worth the one real
+recovery at this token cost, and fixing it properly would mean re-grading
+after every expansion, which starts to look like a more expensive version of
+config C/D's grade/rewrite loop rather than a cheaper alternative to it.
+
+**Kept** (apply to every config, not specific to F1/F2): per-row latency
+timing in `eval/phase3_experiment.py`'s `run_config` (`time.perf_counter()`
+around `graph.invoke`, `latency_s` in the cached record), and the
+`WORST_CASE_CALLS`-driven generic `per_row_cost` sum in `dry_run_report`
+(replacing three hardcoded node-name lines). `eval/results/phase3_F{1,2}_*.json`
+and `eval/cache/phase3/F1/`, `F2/` are kept on disk (gitignored) as the record
+of this experiment.

@@ -42,6 +42,7 @@ Usage:
 import argparse
 import hashlib
 import json
+import time
 from pathlib import Path
 
 import psycopg
@@ -170,9 +171,7 @@ def dry_run_report() -> None:
         uncached = len(rows) - cached
 
         worst_case = WORST_CASE_CALLS[config_name]
-        per_row_cost = estimate_cost_usd(generator_model, {"generate": worst_case.get("generate", 0)})
-        per_row_cost += estimate_cost_usd(generator_model, {"grade": worst_case.get("grade", 0)})
-        per_row_cost += estimate_cost_usd(generator_model, {"rewrite": worst_case.get("rewrite", 0)})
+        per_row_cost = sum(estimate_cost_usd(generator_model, {node: count}) for node, count in worst_case.items())
         estimate = per_row_cost * uncached
         grand_total_estimate += estimate
 
@@ -240,10 +239,12 @@ def run_config(config_name: str) -> Path:
                 results.append(json.loads(cache_path.read_text()))
                 continue
 
+            start = time.perf_counter()
             state = graph.invoke(
                 initial_state(row["question"], row["version_tag"], row["retrieval_rank"]),
                 {"recursion_limit": 25},
             )
+            latency_s = time.perf_counter() - start
 
             for call in state["llm_calls"]:
                 spent = add_spend(actual_cost_usd(call["model"], call["input_tokens"], call["output_tokens"]))
@@ -260,6 +261,7 @@ def run_config(config_name: str) -> Path:
                 "refused": state["refused"],
                 "model": generator_model,
                 "temperature": generator_temperature,
+                "latency_s": latency_s,
             }
             cache_path.parent.mkdir(parents=True, exist_ok=True)
             cache_path.write_text(json.dumps(record, indent=2))
