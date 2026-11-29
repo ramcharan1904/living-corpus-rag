@@ -251,3 +251,130 @@ around `graph.invoke`, `latency_s` in the cached record), and the
 (replacing three hardcoded node-name lines). `eval/results/phase3_F{1,2}_*.json`
 and `eval/cache/phase3/F1/`, `F2/` are kept on disk (gitignored) as the record
 of this experiment.
+
+### 2026-11-28: Stronger-generator diagnostic
+
+Read-only check (no pipeline/config changes): took every config-B row judged
+`refused`/`incorrect`/`wrong_version` (12 rows), reconstructed B's exact
+retrieved+expanded context for each, regenerated with `gpt-4.1` at
+temperature 0 instead of `gpt-4o-mini`, and judged with the unchanged Phase 2
+judge. Also retested `q022`/v2.4.0 with F1's context (gold chunk 111
+present) as a 13th row.
+
+| group | rows | fixed |
+|---|---|---|
+| gold-absent (retrieval miss) | 5 | **0/5** |
+| "Not covered" fabrications | 5 | **1/5** |
+| gold-present | 2 | **1/2** |
+
+**Gold-absent: 0/5 fixed** - confirms these are genuine retrieval misses, not
+generation-capability misses. No amount of model strength recovers a fact
+that was never in the prompt.
+
+**Not-covered fabrications: 1/5 fixed, and the failures got worse in a
+specific way** - `gpt-4.1` produced *more* `wrong_version` labels than
+`gpt-4o-mini` did on this group (e.g. `q002`/v2.8.2 went `incorrect` ->
+`wrong_version`), not fewer. Reading: `generate_answer`'s context is
+version-filtered by design, but the generator's own pretrained knowledge
+isn't - a stronger model knows more of Pydantic's real (later-version)
+behavior from training, so when the version-filtered context is silent, it's
+*more* likely to answer from that parametric knowledge, landing on a
+real-but-wrong-version answer instead of a plausible-sounding invention.
+Parametric knowledge leakage gets worse, not better, with a stronger model.
+
+**Gold-present: 1/2 fixed** - `q020`/v2.8.2 fixed; `q007`/v2.8.2 still wrong
+(a different wrong answer). Confirms "the right text is in context" doesn't
+guarantee a correct answer even from a stronger model, though it clearly
+raises the odds versus gold-absent's 0/5.
+
+The 13th row, `q022`/v2.4.0 with F1's context: `gpt-4o-mini` was still
+`incorrect` on this context (the finding that closed out the F1/F2 revert
+above); `gpt-4.1` on the *identical* context is `correct`. Sharpens that
+finding: parent expansion's retrieval fix wasn't wasted - `gpt-4o-mini`
+specifically failed to use context `gpt-4.1` used fine. A generator-capability
+ceiling, not evidence the retrieval idea itself was dead.
+
+**Decision: no model swap.** Swapping the generator doesn't fix the group
+that matters most (gold-absent) at all, and makes the "Not covered" group
+worse on average by leaking parametric knowledge past the version filter.
+The next step targets the "Not covered" fabrication group specifically: a
+deterministic version-coverage check that can tell "this version's docs are
+silent" apart from "a later version covers this" *before* generation runs,
+so the generator never gets a chance to leak training knowledge into the
+gap - see the version-coverage check design below.
+
+### 2026-11-28: Reranker coverage scorer: rejected
+
+Step 0 of the version-coverage design: checked whether `BAAI/bge-reranker-base`
+(local cross-encoder, CPU) separates the 5 target rows (gold answer is "Not
+covered"; config B fabricated) from 10 control rows (B judged `correct`, gold
+chunk present in context), reranking top_k=20 `hybrid_bm25` retrieval per row.
+
+First pass found a double-sigmoid bug: `sentence-transformers`' `CrossEncoder`
+applies a sigmoid by default for single-logit models like this one, and the
+probe script applied its own sigmoid on top of that already-sigmoided output,
+compressing every score into a dead-flat ~0.70-0.73 band. Fixed and reran with
+raw logits and with the library's correct single-sigmoid default - confirmed
+the fix (`sigmoid(raw) == library default` on all 15 rows) but **the
+separation problem is real, not an artifact of the bug**: on raw logits,
+target range is [1.72, 5.10] and control range is [1.80, 4.99] - fully
+interleaved. Worst case: `q007`/v2.4.0 (gold answer "Not covered") scores
+5.10, higher than every control row, because its best-matching chunk ("Models
+> Generic models (part 1)") is topically on-point even though that version's
+docs don't state the specific TypeVar-default behavior the question asks
+about. The reranker scores topical relevance, not "does this text state the
+answer" - a different judgment than the one `COVERED` needs to make.
+
+Also measured ~10s/query on CPU (median of 14, after a 10.9s first call - no
+meaningful warmup difference) for 20 chunks in one batch, and 110/300 (37%)
+of reranked chunks exceed the 512-token truncation limit.
+
+**Decision: rejected.** This reranker can't be the `COVERED`/`MARGIN` arbiter
+the design needed - no threshold separates the groups it has to separate, and
+the latency would add real per-query cost even if the scoring worked. Next
+step is to find a different signal for the coverage check, or decide the
+cross-encoder approach itself is the wrong shape, before writing any code.
+
+**Identifier-presence check: rejected** (4/5 targets use only in-context
+vocabulary; the failure is semantic, not lexical).
+
+**Claim-level quote grounding: rejected.** Had `gpt-4.1` (not the judge)
+extract every factual claim from B's saved answer plus a verbatim quote from
+context supporting it, or `null`; a claim is supported only if its quote is
+non-null and appears verbatim (whitespace-normalized) in context; an answer
+is grounded iff every claim is supported. Same 15 rows as the two checks
+above.
+
+| group | rows | ungrounded |
+|---|---|---|
+| target | 5 | 1/5 |
+| control | 10 | 1/10 |
+
+Not a working separator: 4/5 targets came back fully "grounded" despite
+being fabrications, because the extractor decomposes an answer into
+generic, version-agnostic claims ("model_fields can be accessed...") that
+verbatim-match some sentence in context describing the concept in general,
+even though the specific claim - that the behavior holds *for this version*
+- is wrong. The one control-side "ungrounded" row was an extractor error
+(it invented a quote for a negative claim - "the context does not cover X" -
+instead of returning `null`), not a real grounding failure.
+
+**Root cause, common to all three rejected signals**: the reranker score,
+raw identifier presence, and verbatim quote grounding all check
+presence/relevance - is this chunk topically about the question, does this
+word appear anywhere, does this sentence exist somewhere in context. None of
+them check version-scoping - whether a behavior is attributed to the
+specific version the context was filtered to. The remaining fabrications are
+version-scoped behavioral claims ("X works this way in v2.4.0"), and proving
+a version's docs are *silent* about a specific behavior is a harder claim to
+verify mechanically than proving some related text is merely *present*.
+Three independent signals built around presence/relevance all failed for the
+same structural reason.
+
+**Final design: config B** (siblings on, grade/rewrite off) is the shipped
+configuration. No deterministic version-coverage check is being built on top
+of it - the "Not covered" fabrication group this was meant to fix doesn't
+have a presence/relevance-based signal that separates it from genuine
+coverage, and building a check around a signal that doesn't separate the
+classes it needs to separate would just be a more expensive, falsely
+reassuring version of config B's existing behavior.
