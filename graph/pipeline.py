@@ -91,6 +91,7 @@ def build_graph(
     enable_rewrite: bool = False,
     token_cap: int = DEFAULT_TOKEN_CAP,
     max_rewrites: int = 1,
+    prompt_variant: str = "default",
 ):
     """Returns a compiled graph. Call .invoke(initial_state(...), {"recursion_limit": 25})."""
     if enable_grade and (grader_client is None or grader_model is None):
@@ -132,7 +133,8 @@ def build_graph(
 
     def node_generate(state: GraphState) -> dict:
         answer, usage = generate_answer(
-            generator_client, generator_model, generator_temperature, state["version_tag"], state["question"], state["chunks"], rank_to_tag
+            generator_client, generator_model, generator_temperature, state["version_tag"], state["question"], state["chunks"], rank_to_tag,
+            prompt_variant=prompt_variant,
         )
         call_record = {"node": "generate", "model": generator_model, **usage}
         return {

@@ -79,6 +79,7 @@ PRICING_PER_MILLION_TOKENS = {
 
 CONFIGS = {
     "B": {"enable_siblings": True, "enable_grade": False, "enable_rewrite": False},
+    "B2": {"enable_siblings": True, "enable_grade": False, "enable_rewrite": False, "prompt_variant": "conservative"},
     "C": {"enable_siblings": True, "enable_grade": True, "enable_rewrite": False},
     "D": {"enable_siblings": True, "enable_grade": True, "enable_rewrite": True},
 }
@@ -87,6 +88,7 @@ CONFIGS = {
 # the actual count depends on grading outcomes, decided at run time.
 WORST_CASE_CALLS = {
     "B": {"generate": 1},
+    "B2": {"generate": 1},
     "C": {"grade": 1, "generate": 1},
     "D": {"grade": 2, "rewrite": 1, "generate": 1},
 }

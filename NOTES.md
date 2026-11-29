@@ -378,3 +378,39 @@ have a presence/relevance-based signal that separates it from genuine
 coverage, and building a check around a signal that doesn't separate the
 classes it needs to separate would just be a more expensive, falsely
 reassuring version of config B's existing behavior.
+
+### 2026-11-28: Stricter generator prompt (B2): kept as optional conservative mode, not default
+
+One more ablation after the coverage-check redesign was dropped: same config
+B (siblings on, grade/rewrite off), but with a stricter system prompt
+(`graph/generate.py`'s `SYSTEM_TEMPLATE_CONSERVATIVE`, selected via
+`generate_answer(..., prompt_variant="conservative")`) that spells out
+version-silence as an outcome, forces a fixed `"NOT COVERED: ..."` prefix
+when it applies, and explicitly tells the model not to use its knowledge of
+other Pydantic versions. `prompt_variant="default"` (unchanged) stays the
+default, so config B keeps reproducing byte-identical prompts.
+
+Run over all 120 rows, judged with the unchanged judge:
+
+- merged accuracy **90.0% -> 88.3%**; exact-correct unchanged at **66.7%**;
+  **+8%** generation tokens/query.
+- **RECOVERED (3)**: `q007`/v2.4.0, `q021`/v2.4.0 (both named targets from
+  the coverage-check diagnostics), `q020`/v2.8.2.
+- **BROKEN (5)**: all five are new refusals on rows the golden reference
+  says ARE covered - `q002`/v2.13.5, `q010`/v2.4.0, `q011`/v2.8.2,
+  `q012`/v2.13.5, `q020`/v2.13.5.
+- `"NOT COVERED:"` prefix fired on 39/120 answers: **25 correct uses**
+  (genuinely uncovered rows) vs **14 false refusals** (fired on rows golden
+  says are covered).
+
+**Conclusion**: the stricter prompt shifts the refusal threshold rather than
+improving separation - same root cause as the reranker, identifier-presence,
+and quote-grounding tests above: none of these signals (and now, this
+prompt) can tell "genuinely uncovered" apart from "covered but the model is
+unsure" without also catching real coverage in the net. It trades 3
+recoveries for 5 new false refusals, a net merged-accuracy loss, so it is
+**not promoted to default**. Kept as an opt-in `prompt_variant="conservative"`
+mode (config `"B2"` in `eval/phase3_experiment.py`'s `CONFIGS`) for contexts
+where a confident wrong answer costs more than a refusal - e.g. tax or
+healthcare billing guidance - where over-refusing is the safer failure mode
+even at a measured accuracy cost.
