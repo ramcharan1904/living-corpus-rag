@@ -118,8 +118,9 @@ def get_version_ranks(conn: psycopg.Connection) -> dict[str, int]:
 
 def build_eval_rows(questions: list[dict], version_ranks: dict[str, int]) -> list[dict]:
     """One row per question x version that has a sources entry (`all`
-    expanded). Versions with no entry are "Not covered" and skipped - they
-    belong to the judge stage, not recall."""
+    expanded). Versions whose reference starts with "Not covered" have no
+    sources entry and are skipped - they belong to the judge stage, not
+    recall. check_sources enforces that every other version has one."""
     rows = []
     for q in questions:
         sources = q.get("sources")

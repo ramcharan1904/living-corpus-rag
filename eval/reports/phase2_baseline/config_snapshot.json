@@ -1,0 +1,37 @@
+{
+  "git_commit_sha": "16f6f7855120fd3764ef3a4a28498d17967d2b04",
+  "questions_yaml_sha256": "33d9ba2c4449ea5ed0ad1b57466ef446031e342eba9b8a2d0b19f56d738cb031",
+  "generator": {
+    "model_alias_requested": "gpt-4o-mini",
+    "pinned_version_per_task_spec": "gpt-4o-mini-2024-07-18",
+    "temperature": 0.0,
+    "note": "generate_answers.py only persists the alias string it was called with (ANSWER_MODEL in .env), not the dated snapshot OpenAI's API actually resolved it to in the response - the pinned string above is as given in the Phase 3 task spec, not independently verified from a response.model field. See docs/AUTONOMOUS_LOG.md."
+  },
+  "judge": {
+    "model_alias_requested": "gpt-5.4",
+    "pinned_version_per_task_spec": "gpt-5.4-2026-03-05",
+    "temperature": 0.0,
+    "note": "Same caveat as generator: judge_answers.py's saved records don't even store the judge's own model/temperature (process_record spreads the generator's record and adds only label/reason) - these values are read from config.py/settings defaults at the time this snapshot was written, not from the judged file itself."
+  },
+  "embedding": {
+    "model": "text-embedding-3-small",
+    "dimensions": 1536
+  },
+  "retrieval": {
+    "mode": "hybrid_bm25",
+    "rrf_k": 60,
+    "candidate_pool": 50,
+    "top_k": 5,
+    "bm25_tokenizer": "unicode_words"
+  },
+  "postgres_image": "paradedb/paradedb:0.26.4-pg16",
+  "result_files": {
+    "retrieval_results.json": "eval/results/retrieval_20261108T210001Z.json (94 rows, post Step B source additions)",
+    "answers.json": "eval/results/answers_gpt-4o-mini_20261104T224220Z.json",
+    "judged.json": "eval/results/judged_gpt-4o-mini_by_gpt-5.4_20261108T210219Z.json"
+  },
+  "calibration": {
+    "status": "pending",
+    "reason": "Neither the human grading (sample_20261108T211136Z.csv) nor the Claude-labeled copy (calibration_sample_with_claude_labels.csv) has been completed/placed as of this snapshot."
+  }
+}

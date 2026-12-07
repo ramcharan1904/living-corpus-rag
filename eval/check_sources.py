@@ -42,6 +42,12 @@ def expand_sources(sources: dict) -> dict[str, str]:
     return dict(sources)
 
 
+def expand_answers(answers: dict) -> dict[str, str]:
+    if "all" in answers:
+        return {tag: answers["all"] for tag in VERSION_TAGS}
+    return dict(answers)
+
+
 def get_version_ranks(conn: psycopg.Connection) -> dict[str, int]:
     with conn.transaction():
         rows = conn.execute("SELECT version_tag, version_rank FROM versions").fetchall()
@@ -86,23 +92,50 @@ def check_all(conn: psycopg.Connection) -> list[dict]:
     return mismatches
 
 
+def check_missing_sources(questions: list[dict]) -> list[dict]:
+    """Every question x version whose reference does NOT start with "Not
+    covered" must have a sources entry (`all` expanded) - a real reference
+    answer with no sources entry means retrieval_eval silently skips
+    scoring it, instead of reporting a miss. "No sources entry" and "Not
+    covered" are independent facts; this enforces that they coincide."""
+    missing = []
+    for q in questions:
+        answers = expand_answers(q["answers"])
+        sources = expand_sources(q.get("sources") or {})
+        for tag in VERSION_TAGS:
+            if answers[tag].strip().startswith("Not covered"):
+                continue
+            if tag not in sources:
+                missing.append({"id": q["id"], "version_tag": tag, "reference": answers[tag]})
+    return missing
+
+
 def main() -> None:
+    questions = load_questions()
     with psycopg.connect(settings.postgres_dsn) as conn:
         mismatches = check_all(conn)
+    missing = check_missing_sources(questions)
 
-    if not mismatches:
-        print("All golden sources matched a real heading path. Nothing to fix.")
+    if not mismatches and not missing:
+        print("All golden sources matched a real heading path, and every non-'Not covered' version has one. Nothing to fix.")
         return
 
-    print(f"{len(mismatches)} mismatch(es):\n")
-    for m in mismatches:
-        print(f"{m['id']} @ {m['version_tag']}: source = {m['source']!r}")
-        if m["closest"]:
-            print("  closest real heading paths at that rank:")
-            for c in m["closest"]:
-                print(f"    - {c!r}")
-        else:
-            print("  (no chunks at all exist at that rank - nothing to compare against)")
+    if mismatches:
+        print(f"{len(mismatches)} path mismatch(es):\n")
+        for m in mismatches:
+            print(f"{m['id']} @ {m['version_tag']}: source = {m['source']!r}")
+            if m["closest"]:
+                print("  closest real heading paths at that rank:")
+                for c in m["closest"]:
+                    print(f"    - {c!r}")
+            else:
+                print("  (no chunks at all exist at that rank - nothing to compare against)")
+            print()
+
+    if missing:
+        print(f"{len(missing)} missing sources entry(ies) (reference is not 'Not covered' but has no sources entry):\n")
+        for m in missing:
+            print(f"{m['id']} @ {m['version_tag']}: reference = {m['reference']!r}")
         print()
 
 
