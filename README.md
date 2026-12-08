@@ -56,7 +56,7 @@ pytest
 ```
 
 ```bash
-# Manual spot-check against the live DB (no eval harness)
+# Manual spot-check against the live DB 
 python -m retrieval.query_cli --question "How do I use ConfigDict?" --version v2.8.2
 
 # Reproduce the Phase 3 ablation
