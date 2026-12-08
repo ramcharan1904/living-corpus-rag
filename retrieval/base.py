@@ -1,5 +1,6 @@
-"""The retrieval interface every backend (pgvector now, Weaviate later)
-implements identically, so comparing them is a measurement, not a rewrite.
+"""The retrieval interface every backend implements identically, so
+comparing them is a measurement, not a rewrite. Currently one backend:
+pgvector + BM25 (ParadeDB) over Postgres (retrieval/pgvector_store.py).
 
 The version-aware/baseline distinction is not two code paths: baseline is
 just this same retrieve() called with target_version_rank=3 (the newest

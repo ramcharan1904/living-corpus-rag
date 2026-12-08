@@ -19,10 +19,6 @@ class Settings(BaseSettings):
     postgres_password: str = "corpus"
     postgres_db: str = "living_corpus"
 
-    # Weaviate
-    weaviate_url: str = "http://localhost:8080"
-    weaviate_grpc_port: int = 50051
-
     # Corpus worktrees: sibling checkouts of the Pydantic repo at
     # different points in its v2 history.
     corpus_path_early: Path = Path("../pyd-v2early")

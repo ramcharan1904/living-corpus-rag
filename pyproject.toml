@@ -7,7 +7,6 @@ readme = "README.md"
 dependencies = [
     "langchain>=0.3",
     "langgraph>=0.2",
-    "weaviate-client>=4.9",
     "psycopg[binary]>=3.2",
     "pydantic>=2.9",
     "pydantic-settings>=2.5",
