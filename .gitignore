@@ -51,6 +51,9 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 
+# --- Claude Code local settings (machine-local, not project config) ---
+.claude/settings.local.json
+
 # --- Project-local ---
 *.log
 
